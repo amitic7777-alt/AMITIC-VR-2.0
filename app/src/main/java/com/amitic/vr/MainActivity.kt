@@ -332,13 +332,23 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private fun detectAirSwipe(landmarks: List<com.google.mediapipe.tasks.components.containers.NormalizedLandmark>): String? {
         if (landmarks.isEmpty()) return null
-        val x = landmarks[0].x(); val y = landmarks[0].y()
+        val x = landmarks[0].x()
+        val y = landmarks[0].y()
         val now = SystemClock.elapsedRealtime()
-        val oldX = previousWristX; val oldY = previousWristY
+        if (previousWristX.isNaN() || previousWristAt == 0L || now - previousWristAt > 900L) {
+            previousWristX = x
+            previousWristY = y
+            previousWristAt = now
+            return null
+        }
         val elapsed = now - previousWristAt
-        previousWristX = x; previousWristY = y; previousWristAt = now
-        if (oldX.isNaN() || elapsed !in 80L..900L || now - lastAirSwipeAt < 850L) return null
-        val dx = x - oldX; val dy = y - oldY
+        if (elapsed < 160L) return null
+        val dx = x - previousWristX
+        val dy = y - previousWristY
+        previousWristX = x
+        previousWristY = y
+        previousWristAt = now
+        if (now - lastAirSwipeAt < 850L) return null
         val swipe = when {
             dx > 0.22f && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f -> "RIGHT"
             dx < -0.22f && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f -> "LEFT"
