@@ -532,11 +532,11 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private fun handleGestureResult(result: GestureRecognizerResult) {
         val landmarks = result.landmarks().firstOrNull()
-        if ((currentMode == "HAND" || currentMode == "VR") && landmarks != null) {
+        if ((currentMode == "HAND" || currentMode == "VR" || tutorialStep < tutorialSteps.size) && landmarks != null) {
             val swipe = detectAirSwipe(landmarks)
             if (swipe != null) {
                 gestureReadout.text = "AIR SWIPE " + swipe
-                when (swipe) { "RIGHT", "DOWN" -> { openAppLibrary(); if (tutorialStep == 5) advanceTutorial() }; "LEFT", "UP" -> { closeAppLibrary(); if (tutorialStep == 6) advanceTutorial() } }
+                when (swipe) { "RIGHT", "DOWN" -> { openAppLibrary(); if (tutorialStep == 7) advanceTutorial() }; "LEFT", "UP" -> { closeAppLibrary(); if (tutorialStep == 6) advanceTutorial() } }
                 return
             }
         } else { previousWristX = Float.NaN; previousWristY = Float.NaN }
@@ -554,13 +554,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         gestureReadout.text = "HAND GESTURE: $label"
         if (label == "None") lastGesture = ""
-        if ((currentMode != "HAND" && !(currentMode == "VR" && tutorialStep < tutorialSteps.size)) || label == "None" || label == lastGesture) return
+        if ((currentMode != "HAND" && tutorialStep >= tutorialSteps.size) || label == "None" || label == lastGesture) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastGestureAt < 1100L) return
         lastGesture = label
         lastGestureAt = now
         if (tutorialStep < tutorialSteps.size) {
-            val expected = when (tutorialStep) { 0 -> "Open_Palm"; 1 -> "Victory"; 2 -> "Thumb_Up"; 3 -> "Pointing_Up"; 4 -> "Closed_Fist"; 5 -> "Pinch"; else -> "" }
+            val expected = when (tutorialStep) { 0 -> "Open_Palm"; 1 -> "Victory"; 2 -> "Thumb_Up"; 3 -> "Pointing_Up"; 4 -> "Closed_Fist"; 5 -> "Pinch"; 7 -> "Thumb_Down"; else -> "" }
             if (label == expected && expected.isNotEmpty()) advanceTutorial()
         }\n        when (label) {\n            "Open_Palm" -> {
                 panelVisible = true
