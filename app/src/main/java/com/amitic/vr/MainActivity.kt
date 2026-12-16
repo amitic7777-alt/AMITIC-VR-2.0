@@ -52,12 +52,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var airPointer: TextView
     private var pinchActive = false
     private var pinchStartedAt = 0L
+    private var lastPinchAt = 0L
     private var pinchTapCount = 0
     private var pinchDownX = 0f
     private var pinchDownY = 0f
     private var pinchHoldTriggered = false
     private var previousTwoHandDistance = 0f
-    private var previousTwoHandAngle = 0.0
+    private var previousTwoHandAngle = 0f
     private var lastHandSeenAt = 0L
     private lateinit var systemMenu: LinearLayout
     private lateinit var palmHud: TextView
@@ -675,12 +676,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private fun updateTwoHandControls(hands: List<List<com.google.mediapipe.tasks.components.containers.NormalizedLandmark>>) {
         if (hands.size < 2 || hands[0].size < 9 || hands[1].size < 9) { previousTwoHandDistance = 0f; return }
         val a = hands[0][8]; val b = hands[1][8]; val dx = a.x() - b.x(); val dy = a.y() - b.y()
-        val distance = sqrt(dx * dx + dy * dy); val angle = kotlin.math.atan2(dy.toDouble(), dx.toDouble())
+        val distance = sqrt(dx * dx + dy * dy); val angle = kotlin.math.atan2(dy, dx)
         if (previousTwoHandDistance > 0f) {
             val ratio = (distance / previousTwoHandDistance).coerceIn(0.92f, 1.08f); val v = if (currentMode == "VR") vrLeftEye else panel
             v.scaleX = (v.scaleX * ratio).coerceIn(0.55f, 2f); v.scaleY = (v.scaleY * ratio).coerceIn(0.55f, 2f)
-            var da = angle - previousTwoHandAngle; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI
-            v.rotation = (v.rotation + Math.toDegrees(da).toFloat()).coerceIn(-180f, 180f)
+            var da = angle - previousTwoHandAngle; while (da > Math.PI.toFloat()) da -= 2 * Math.PI.toFloat(); while (da < -Math.PI.toFloat()) da += 2 * Math.PI.toFloat()
+            v.rotation = (v.rotation + Math.toDegrees(da.toDouble()).toFloat()).coerceIn(-180f, 180f)
             if (kotlin.math.abs(ratio - 1f) > 0.025f) feedback(if (ratio > 1f) "TWO-HAND ZOOM IN" else "TWO-HAND ZOOM OUT") else if (kotlin.math.abs(da) > 0.06f) feedback("TWO-HAND ORBIT")
         }
         previousTwoHandDistance = distance; previousTwoHandAngle = angle
