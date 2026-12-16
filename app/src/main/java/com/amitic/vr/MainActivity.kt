@@ -146,7 +146,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             textSize = 16f
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(26, 22, 26, 22)
-            background = glassDrawable(0xAE0D1B29.toInt(), 24f, 0x88FFFFFF)
+            background = glassDrawable(0xAE0D1B29.toInt(), 24f, 0x88FFFFFF.toInt())
             elevation = 18f
             gravity = Gravity.CENTER
         }
@@ -379,7 +379,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(34, 34, 34, 34)
-            background = glassDrawable(0xBF0D1C2C.toInt(), 30f, 0x88FFFFFF)
+            background = glassDrawable(0xBF0D1C2C.toInt(), 30f, 0x88FFFFFF.toInt())
             elevation = 28f
         }
         // Kept as an unused compatibility view; it is never attached or displayed.
@@ -397,7 +397,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(30, 26, 30, 26)
-            background = glassDrawable(0xE00D1B29.toInt(), 24f, 0x99FFFFFF)
+            background = glassDrawable(0xE00D1B29.toInt(), 24f, 0x99FFFFFF.toInt())
             elevation = 40f
         }
         root.addView(tutorialCard, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.72f).toInt(), -2, Gravity.CENTER))
@@ -507,7 +507,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         libraryPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 16, 18, 16)
-            background = glassDrawable(0xE10B1725.toInt(), 26f, 0x99FFFFFF)
+            background = glassDrawable(0xE10B1725.toInt(), 26f, 0x99FFFFFF.toInt())
             elevation = 32f
             visibility = View.GONE
         }
@@ -799,7 +799,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private fun createSystemOverlays() {
-        systemMenu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 16, 20, 16); background = glassDrawable(0xF00C1724.toInt(), 26f, 0xAAFFFFFF); elevation = 70f; visibility = View.GONE }
+        systemMenu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 16, 20, 16); background = glassDrawable(0xF00C1724.toInt(), 26f, 0xAAFFFFFF.toInt()); elevation = 70f; visibility = View.GONE }
         systemMenu.addView(makeLabel("AMITIC UNIVERSAL MENU", 18f))
         val actions = listOf("HOME", "APPS", "CINEMA", "RECENTER", "CLOSE")
         actions.forEach { action -> systemMenu.addView(Button(this).apply { text = action; isAllCaps = false; setOnClickListener { when (action) { "HOME" -> setMode("HAND"); "APPS" -> openAppLibrary(); "CINEMA" -> setMode("CINEMA"); "RECENTER" -> recenterWorkspace() }; closeSystemMenu() } }, LinearLayout.LayoutParams(-1, 48)) }
