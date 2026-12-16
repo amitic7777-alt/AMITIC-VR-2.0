@@ -251,7 +251,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             tile.addView(TextView(this).apply { text=packageManager.getApplicationLabel(info).toString();textSize=11f;maxLines=1;gravity=Gravity.CENTER;setTextColor(-1);setPadding(0,7,0,0) },LinearLayout.LayoutParams(-1,-2))
             grid.addView(tile,GridLayout.LayoutParams().apply { width=0;height=116;columnSpec=GridLayout.spec(index%4,1f);rowSpec=GridLayout.spec(index/4);setMargins(5,5,5,5) })
         }
-        val all=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(10,10,10,8);background=android.graphics.drawable.GradientDrawable().apply { setColor(0x663C5870);cornerRadius=22f;setStroke(1,0x88FFFFFF) };setOnClickListener { openAppLibrary() } }
+        val all=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(10,10,10,8);background=android.graphics.drawable.GradientDrawable().apply { setColor(0x663C5870);cornerRadius=22f;setStroke(1,0x88FFFFFF.toInt()) };setOnClickListener { openAppLibrary() } }
         all.addView(TextView(this).apply { text="＋";textSize=42f;gravity=Gravity.CENTER;setTextColor(-1) },LinearLayout.LayoutParams(54,54))
         all.addView(TextView(this).apply { text="All Apps";textSize=11f;gravity=Gravity.CENTER;setTextColor(-1) })
         grid.addView(all,GridLayout.LayoutParams().apply { width=0;height=116;columnSpec=GridLayout.spec(apps.size%4,1f);rowSpec=GridLayout.spec(apps.size/4);setMargins(5,5,5,5) })
