@@ -146,7 +146,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             textSize = 16f
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(26, 22, 26, 22)
-            setBackgroundColor(0xE6172A3A.toInt())
+            background = glassDrawable(0xAE0D1B29.toInt(), 24f, 0x88FFFFFF)
             elevation = 18f
             gravity = Gravity.CENTER
         }
@@ -180,13 +180,15 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(5, 5, 5, 5)
-            setBackgroundColor(0xDD08121D.toInt())
+            background = glassDrawable(0xB5081522.toInt(), 24f, 0x77FFFFFF)
         }
         listOf("AR", "VR", "CINEMA", "MOTION", "HAND", "APPS").forEach { mode ->
             val b = Button(this).apply {
                 text = mode
                 textSize = 10f
                 isAllCaps = false
+                setTextColor(0xFFF1F7FC.toInt())
+                backgroundTintList = android.content.res.ColorStateList.valueOf(0x664B6C86)
                 setPadding(4, 0, 4, 0)
                 setOnClickListener { if (mode == "APPS") openAppLibrary() else setMode(mode) }
             }
@@ -208,68 +210,159 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
 
     private fun createHomeExperience() {
+        // Transparent dashboard over the live CameraX preview (no synthetic wallpaper).
         homeOverlay = FrameLayout(this).apply {
-            isClickable = true
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF142B3B.toInt(),0xFF294C57.toInt(),0xFF101D2B.toInt()))
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            isClickable = false
         }
-        val scenery = object : View(this) {
-            private val p = android.graphics.Paint(3)
-            override fun onDraw(c: android.graphics.Canvas) {
-                val w=width.toFloat(); val h=height.toFloat()
-                p.color=0xFF607B7D.toInt()
-                c.drawPath(android.graphics.Path().apply { moveTo(0f,h*.48f);lineTo(w*.16f,h*.20f);lineTo(w*.28f,h*.39f);lineTo(w*.47f,h*.13f);lineTo(w*.66f,h*.42f);lineTo(w*.82f,h*.22f);lineTo(w,h*.45f);lineTo(w,h);lineTo(0f,h);close() },p)
-                p.color=0xFF263F43.toInt()
-                c.drawPath(android.graphics.Path().apply { moveTo(0f,h*.58f);lineTo(w*.19f,h*.34f);lineTo(w*.34f,h*.58f);lineTo(w*.58f,h*.31f);lineTo(w*.76f,h*.59f);lineTo(w*.91f,h*.37f);lineTo(w,h*.57f);lineTo(w,h);lineTo(0f,h);close() },p)
-                p.color=0xFF244B50.toInt()
-                c.drawPath(android.graphics.Path().apply { moveTo(w*.43f,h);lineTo(w*.54f,h*.67f);lineTo(w*.49f,h*.58f);lineTo(w*.63f,h*.70f);lineTo(w*.57f,h);close() },p)
-                p.color=0x55202B35
-                c.drawRect(0f,0f,w,h,p)
-            }
-        }
-        homeOverlay.addView(scenery,FrameLayout.LayoutParams(-1,-1))
-        val shell=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(24,16,24,14) }
-        val top=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL }
-        val brand=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL }
-        brand.addView(ImageView(this).apply { setImageResource(R.drawable.amitic_vr_logo);scaleType=ImageView.ScaleType.FIT_CENTER },LinearLayout.LayoutParams(74,52))
-        brand.addView(TextView(this).apply { text="AMITIC VR";textSize=23f;typeface=android.graphics.Typeface.DEFAULT_BOLD;setTextColor(-1);setShadowLayer(12f,0f,2f,0xAA000000.toInt()) },LinearLayout.LayoutParams(-2,-2))
-        top.addView(brand,LinearLayout.LayoutParams(0,54,1f))
-        top.addView(TextView(this).apply { text="HOME  •  4.2";textSize=13f;setTextColor(0xFFE5F4FF.toInt());gravity=Gravity.CENTER },LinearLayout.LayoutParams(-2,54))
+        val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(22, 12, 22, 12) }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        brand.addView(ImageView(this).apply {
+            setImageResource(R.drawable.amitic_vr_logo); scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "AMITIC VR logo"
+        }, LinearLayout.LayoutParams(56, 48))
+        val titleStack = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        titleStack.addView(TextView(this).apply {
+            text = "AMITIC VR"; textSize = 20f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFFFFFF.toInt()); letterSpacing = 0.04f
+        })
+        titleStack.addView(TextView(this).apply {
+            text = "YOUR PERSONAL SPACE"; textSize = 9f; setTextColor(0xFFB9D0E2.toInt()); letterSpacing = 0.14f
+        })
+        brand.addView(titleStack, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = 7 })
+        top.addView(brand, LinearLayout.LayoutParams(0, 50, 1f))
+        top.addView(TextView(this).apply {
+            text = "●  CAMERA PASSTHROUGH"; textSize = 10f; setTextColor(0xFFEAF7FF.toInt())
+            gravity = Gravity.CENTER; setPadding(14, 9, 14, 9)
+            background = glassDrawable(0x88304456.toInt(), 22f, 0x667BE3FF)
+        })
         shell.addView(top)
-        val body=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL }
-        val rail=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(5,10,5,10);background=android.graphics.drawable.GradientDrawable().apply { setColor(0x55203140);cornerRadius=32f;setStroke(1,0x55FFFFFF) } }
-        listOf("⌂","⌕","▦","◉","⚙").forEachIndexed { i,g ->
-            rail.addView(TextView(this).apply { text=g;textSize=25f;gravity=Gravity.CENTER;setTextColor(-1);setPadding(12,13,12,13);setOnClickListener { if(i==2)openAppLibrary() else if(i==4)openSystemMenu() else feedback("AMITIC HOME") } },LinearLayout.LayoutParams(58,58))
+
+        val body = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val rail = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(5, 8, 5, 8)
+            background = glassDrawable(0x80202D3C.toInt(), 26f, 0x66FFFFFF)
         }
-        body.addView(rail,LinearLayout.LayoutParams(-2,-2).apply { rightMargin=18 })
-        val content=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
-        content.addView(TextView(this).apply { text="Your space. Your apps.";textSize=25f;typeface=android.graphics.Typeface.DEFAULT_BOLD;setTextColor(-1);setShadowLayer(10f,0f,2f,0xAA000000.toInt()) })
-        content.addView(TextView(this).apply { text="Choose an experience to get started";textSize=13f;setTextColor(0xFFD6E2EA.toInt());setPadding(0,3,0,14) })
-        val grid=GridLayout(this).apply { columnCount=4;useDefaultMargins=true }
-        val apps=launchableApps.take(8)
-        apps.forEachIndexed { index,info ->
-            val tile=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(10,10,10,8);background=android.graphics.drawable.GradientDrawable().apply { setColor(0x55313F50);cornerRadius=22f;setStroke(1,0x66FFFFFF) };setOnClickListener { packageManager.getLaunchIntentForPackage(info.packageName)?.let { closeAppLibrary();startActivity(it) } } }
-            tile.addView(ImageView(this).apply { setImageDrawable(packageManager.getApplicationIcon(info));scaleType=ImageView.ScaleType.FIT_CENTER },LinearLayout.LayoutParams(54,54))
-            tile.addView(TextView(this).apply { text=packageManager.getApplicationLabel(info).toString();textSize=11f;maxLines=1;gravity=Gravity.CENTER;setTextColor(-1);setPadding(0,7,0,0) },LinearLayout.LayoutParams(-1,-2))
-            grid.addView(tile,GridLayout.LayoutParams().apply { width=0;height=116;columnSpec=GridLayout.spec(index%4,1f);rowSpec=GridLayout.spec(index/4);setMargins(5,5,5,5) })
+        fun railItem(glyph: String, label: String, action: () -> Unit) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                isClickable = true; isFocusable = true; setPadding(4, 7, 4, 7)
+                background = glassDrawable(0x443D6B87, 18f, 0x447BCBFF)
+                setOnClickListener { action() }
+            }
+            item.addView(TextView(this).apply {
+                text = glyph; textSize = 22f; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt())
+            }, LinearLayout.LayoutParams(48, 34))
+            item.addView(TextView(this).apply {
+                text = label; textSize = 8f; gravity = Gravity.CENTER; setTextColor(0xFFD4E5F2.toInt())
+            })
+            rail.addView(item, LinearLayout.LayoutParams(56, 58).apply { topMargin = 4; bottomMargin = 4 })
         }
-        val all=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(10,10,10,8);background=android.graphics.drawable.GradientDrawable().apply { setColor(0x663C5870);cornerRadius=22f;setStroke(1,0x88FFFFFF.toInt()) };setOnClickListener { openAppLibrary() } }
-        all.addView(TextView(this).apply { text="＋";textSize=42f;gravity=Gravity.CENTER;setTextColor(-1) },LinearLayout.LayoutParams(54,54))
-        all.addView(TextView(this).apply { text="All Apps";textSize=11f;gravity=Gravity.CENTER;setTextColor(-1) })
-        grid.addView(all,GridLayout.LayoutParams().apply { width=0;height=116;columnSpec=GridLayout.spec(apps.size%4,1f);rowSpec=GridLayout.spec(apps.size/4);setMargins(5,5,5,5) })
-        content.addView(grid)
-        body.addView(content,LinearLayout.LayoutParams(0,-2,1f))
-        shell.addView(body,LinearLayout.LayoutParams(-1,0,1f))
-        val dock=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;setPadding(12,8,12,8);background=android.graphics.drawable.GradientDrawable().apply { setColor(0xAA0D1824.toInt());cornerRadius=30f;setStroke(1,0x55FFFFFF) } }
-        listOf("HOME","APPS","CINEMA","HAND","RECENTER").forEach { action ->
-            dock.addView(Button(this).apply { text=action;textSize=10f;isAllCaps=false;setTextColor(-1);backgroundTintList=android.content.res.ColorStateList.valueOf(0x443E627D);setOnClickListener { when(action) { "APPS"->openAppLibrary();"CINEMA"->setMode("CINEMA");"HAND"->setMode("HAND");"RECENTER"->recenterWorkspace();else->setMode("HAND") } } },LinearLayout.LayoutParams(0,48,1f).apply { leftMargin=5;rightMargin=5 })
+        railItem("⌂", "HOME") { setMode("HAND") }
+        railItem("▦", "APPS") { openAppLibrary() }
+        railItem("▣", "CINEMA") { setMode("CINEMA") }
+        railItem("☰", "MENU") { openSystemMenu() }
+        body.addView(rail, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = 16 })
+
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        content.addView(TextView(this).apply {
+            text = "Welcome to your space"; textSize = 23f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFFFFFF.toInt()); letterSpacing = 0.01f
+            setShadowLayer(8f, 0f, 2f, 0xAA000000.toInt())
+        })
+        content.addView(TextView(this).apply {
+            text = "Pick up where you left off."; textSize = 12f
+            setTextColor(0xFFE0ECF5.toInt()); setPadding(0, 2, 0, 10)
+        })
+        val cards = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fun experienceCard(icon: String, name: String, sub: String, click: () -> Unit) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(13, 9, 13, 9)
+                background = glassDrawable(0xA5122030.toInt(), 22f, 0x77FFFFFF)
+                isClickable = true; isFocusable = true; elevation = 10f; setOnClickListener { click() }
+            }
+            card.addView(TextView(this).apply {
+                text = icon; textSize = 25f; setTextColor(0xFF9DDEFF.toInt())
+            }, LinearLayout.LayoutParams(-1, 31))
+            card.addView(TextView(this).apply {
+                text = name; textSize = 14f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(0xFFFFFFFF.toInt())
+            })
+            card.addView(TextView(this).apply {
+                text = sub; textSize = 10f; maxLines = 1; setTextColor(0xFFBFD0DE.toInt())
+            })
+            cards.addView(card, LinearLayout.LayoutParams(0, 104, 1f).apply { leftMargin = 4; rightMargin = 4 })
         }
-        shell.addView(dock,LinearLayout.LayoutParams(-1,-2).apply { topMargin=8 })
-        homeOverlay.addView(shell,FrameLayout.LayoutParams(-1,-1))
-        root.addView(homeOverlay,FrameLayout.LayoutParams(-1,-1))
+        experienceCard("▦", "All apps", "Open phone apps") { openAppLibrary() }
+        experienceCard("▣", "Cinema", "Big-screen mode") { setMode("CINEMA") }
+        experienceCard("✋", "Hand control", "Gesture workspace") { setMode("HAND") }
+        content.addView(cards)
+
+        content.addView(TextView(this).apply {
+            text = "QUICK LAUNCH"; textSize = 9f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            letterSpacing = 0.16f; setTextColor(0xFFD8E8F4.toInt()); setPadding(4, 10, 0, 4)
+        })
+        val quickApps = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val quick = launchableApps.take(4)
+        quick.forEach { info ->
+            val app = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(9, 5, 12, 5)
+                background = glassDrawable(0x77202F40.toInt(), 18f, 0x55FFFFFF)
+                isClickable = true; isFocusable = true
+                setOnClickListener {
+                    packageManager.getLaunchIntentForPackage(info.packageName)?.let { intent ->
+                        try { startActivity(intent) } catch (_: Exception) { feedback("Could not open app") }
+                    }
+                }
+            }
+            app.addView(ImageView(this).apply {
+                setImageDrawable(packageManager.getApplicationIcon(info)); scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(34, 34))
+            app.addView(TextView(this).apply {
+                text = packageManager.getApplicationLabel(info).toString(); textSize = 10f
+                maxLines = 1; setTextColor(0xFFFFFFFF.toInt()); setPadding(7, 0, 0, 0)
+            })
+            quickApps.addView(app, LinearLayout.LayoutParams(0, 44, 1f).apply { leftMargin = 4; rightMargin = 4 })
+        }
+        if (quick.isEmpty()) quickApps.addView(TextView(this).apply {
+            text = "Open All Apps to see your installed apps"; textSize = 11f; setTextColor(0xFFE1ECF5.toInt())
+        })
+        content.addView(quickApps)
+        body.addView(content, LinearLayout.LayoutParams(0, -1, 1f))
+        shell.addView(body, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = 5; bottomMargin = 6 })
+
+        val dock = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(9, 6, 9, 6)
+            background = glassDrawable(0xB20B1725.toInt(), 25f, 0x77FFFFFF); elevation = 14f
+        }
+        fun dockItem(label: String, glyph: String, action: () -> Unit) {
+            dock.addView(TextView(this).apply {
+                text = "$glyph  $label"; textSize = 10f; gravity = Gravity.CENTER
+                setTextColor(0xFFF2F8FC.toInt()); setPadding(10, 9, 10, 9)
+                background = glassDrawable(0x66344F66, 18f, 0x337BCBFF)
+                isClickable = true; isFocusable = true; setOnClickListener { action() }
+            }, LinearLayout.LayoutParams(0, 40, 1f).apply { leftMargin = 4; rightMargin = 4 })
+        }
+        dockItem("Home", "⌂") { setMode("HAND") }
+        dockItem("Apps", "▦") { openAppLibrary() }
+        dockItem("Cinema", "▣") { setMode("CINEMA") }
+        dockItem("Hand", "✋") { setMode("HAND") }
+        dockItem("Recenter", "⟳") { recenterWorkspace() }
+        shell.addView(dock)
+        homeOverlay.addView(shell, FrameLayout.LayoutParams(-1, -1))
+        root.addView(homeOverlay, FrameLayout.LayoutParams(-1, -1))
         homeOverlay.bringToFront()
         airPointer.bringToFront()
+    }
+
+    private fun glassDrawable(color: Int, radius: Float = 20f, stroke: Int = 0x66FFFFFF): android.graphics.drawable.GradientDrawable {
+        return android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            setColor(color)
+            cornerRadius = radius
+            setStroke(1, stroke)
+        }
     }
 
     private fun createVrStereoView() {
@@ -278,7 +371,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             visibility = View.GONE
-            setBackgroundColor(0xFF020711.toInt())
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
         vrLeftEye = TextView(this).apply {
             text = "AMITIC VR\n\nIMMERSIVE SPACE\n\nOpen Palm • show interface\nPinch • resize panel\nMove hand • reposition panel\nPoint Up • app library"
@@ -286,7 +379,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(34, 34, 34, 34)
-            setBackgroundColor(0xE6102034.toInt())
+            background = glassDrawable(0xBF0D1C2C.toInt(), 30f, 0x88FFFFFF)
             elevation = 28f
         }
         // Kept as an unused compatibility view; it is never attached or displayed.
@@ -304,7 +397,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(30, 26, 30, 26)
-            setBackgroundColor(0xE6192D42.toInt())
+            background = glassDrawable(0xE00D1B29.toInt(), 24f, 0x99FFFFFF)
             elevation = 40f
         }
         root.addView(tutorialCard, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.72f).toInt(), -2, Gravity.CENTER))
@@ -334,7 +427,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         textSize = size
         setTextColor(0xFFFFFFFF.toInt())
         setPadding(14, 10, 14, 10)
-        setBackgroundColor(0xCC101820.toInt())
+        background = glassDrawable(0x8A172635.toInt(), 18f, 0x55FFFFFF)
     }
 
     private fun setupGestureRecognizer() {
@@ -375,7 +468,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             }
             "VR" -> {
                 panelVisible = true
-                previewView.visibility = View.GONE
+                previewView.visibility = View.VISIBLE
                 panel.text = "AMITIC VR VIEWER"
                 vrLeftEye.text = "AMITIC VR\n\nIMMERSIVE SPACE\n\nFloating interface • Hand tracking\nPinch to resize • Air movement to control"
                 vrRightEye.text = ""
@@ -414,7 +507,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         libraryPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 16, 18, 16)
-            setBackgroundColor(0xF0121D2B.toInt())
+            background = glassDrawable(0xE10B1725.toInt(), 26f, 0x99FFFFFF)
             elevation = 32f
             visibility = View.GONE
         }
@@ -428,7 +521,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         appSearch = EditText(this).apply {
             hint = "Search apps on this phone…"; setSingleLine(true); textSize = 15f
             setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFFB7C5D4.toInt())
-            setPadding(14, 6, 14, 6); setBackgroundColor(0xFF263647.toInt())
+            setPadding(14, 6, 14, 6); background = glassDrawable(0xAA263647.toInt(), 16f, 0x66FFFFFF)
         }
         libraryPanel.addView(appSearch, LinearLayout.LayoutParams(-1, 52).apply { topMargin = 10; bottomMargin = 8 })
         val scroll = ScrollView(this)
@@ -461,7 +554,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         filtered.forEachIndexed { index, info ->
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                setPadding(6, 10, 6, 10); setBackgroundColor(0xFF1B2A3A.toInt())
+                setPadding(6, 10, 6, 10); background = glassDrawable(0x99203347.toInt(), 18f, 0x66FFFFFF)
                 isClickable = true; isFocusable = true
                 setOnClickListener {
                     val launch = packageManager.getLaunchIntentForPackage(info.packageName)
@@ -706,7 +799,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private fun createSystemOverlays() {
-        systemMenu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 16, 20, 16); setBackgroundColor(0xF0182638.toInt()); elevation = 70f; visibility = View.GONE }
+        systemMenu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 16, 20, 16); background = glassDrawable(0xF00C1724.toInt(), 26f, 0xAAFFFFFF); elevation = 70f; visibility = View.GONE }
         systemMenu.addView(makeLabel("AMITIC UNIVERSAL MENU", 18f))
         val actions = listOf("HOME", "APPS", "CINEMA", "RECENTER", "CLOSE")
         actions.forEach { action -> systemMenu.addView(Button(this).apply { text = action; isAllCaps = false; setOnClickListener { when (action) { "HOME" -> setMode("HAND"); "APPS" -> openAppLibrary(); "CINEMA" -> setMode("CINEMA"); "RECENTER" -> recenterWorkspace() }; closeSystemMenu() } }, LinearLayout.LayoutParams(-1, 48)) }
