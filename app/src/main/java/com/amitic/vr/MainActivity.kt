@@ -79,7 +79,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
 
-        val header = makeLabel("AMITIC VR 2.0  •  IMMERSIVE CONTROL", 15f)
+        val header = makeLabel("AMITIC VR 3.5  •  IMMERSIVE CONTROL", 15f)
         root.addView(header, FrameLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.TOP or Gravity.START
             setMargins(14, 12, 0, 0)
@@ -92,7 +92,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         })
 
         panel = TextView(this).apply {
-            text = "AMITIC FLOATING PANEL\nTilt phone to move • Drag to reposition\nPinch fingers in HAND mode to scale"
+            text = "AMITIC FLOATING PANEL\nHead tracking • Drag to reposition\nHand gestures • Pinch to scale"
             textSize = 16f
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(26, 22, 26, 22)
@@ -169,6 +169,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private fun setMode(mode: String) {
         currentMode = mode
+        lastGesture = ""
         when (mode) {
             "AR" -> {
                 panelVisible = true
@@ -181,9 +182,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 panelVisible = true
                 panel.visibility = View.VISIBLE
                 previewView.visibility = View.VISIBLE
-                panel.text = "VR VIEWER DEMO\nPlace phone in a compatible viewer\nSplit-view interface • Motion tracking"
+                panel.text = "AMITIC VR VIEWER\nMotion-tracked floating interface\nFor immersive stereo use a compatible VR viewer"
                 panel.textSize = 18f
-                status.text = "MODE: VR VIEWER DEMO • MONOCULAR CAMERA"
+                status.text = "MODE: VR VIEWER • PHONE MOTION TRACKING"
             }
             "CINEMA" -> {
                 panelVisible = true
@@ -204,9 +205,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 panelVisible = true
                 panel.visibility = View.VISIBLE
                 previewView.visibility = View.VISIBLE
-                panel.text = "HAND CONTROL ACTIVE\nShow one hand to the rear camera\nOpen palm • Fist • Point • Victory • Thumb up • Pinch"
-                status.text = "MODE: CAMERA HAND TRACKING"
+                panel.text = "HAND CONTROL ACTIVE\nShow one hand to the front camera\nOpen palm • Fist • Point • Victory • Thumb up • Pinch"
+                status.text = "MODE: FRONT CAMERA HAND TRACKING"
             }
+        }
+        if (cameraRunning) {
+            cameraProvider?.unbindAll()
+            startCamera()
         }
     }
 
@@ -285,7 +290,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 analyzer.setAnalyzer(cameraExecutor) { imageProxy -> analyzeFrame(imageProxy) }
                 analysis = analyzer
                 cameraProvider?.unbindAll()
-                cameraProvider?.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analyzer)
+                val selector = if (currentMode == "HAND") CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                cameraProvider?.bindToLifecycle(this, selector, preview, analyzer)
                 cameraRunning = true
                 status.text = "CAMERA LIVE • HAND MODEL ${if (gestureRecognizer != null) "READY" else "OFF"}"
             } catch (error: Exception) {
@@ -320,6 +326,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             }
         }
         gestureReadout.text = "HAND GESTURE: $label"
+        if (label == "None") lastGesture = ""
         if (currentMode != "HAND" || label == "None" || label == lastGesture) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastGestureAt < 1100L) return
