@@ -13,6 +13,10 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.ScrollView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -32,6 +36,9 @@ import com.google.mediapipe.tasks.vision.gesturerecognizer.GestureRecognizer
 import com.google.mediapipe.tasks.vision.gesturerecognizer.GestureRecognizerResult
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import android.text.Editable
+import android.text.TextWatcher
+import android.content.pm.ApplicationInfo
 import kotlin.math.sqrt
 
 class MainActivity : AppCompatActivity(), SensorEventListener {
@@ -53,6 +60,14 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private var lastGestureAt = 0L
     private var panelVisible = true
     private var pinchScale = 1f
+    private lateinit var libraryPanel: LinearLayout
+    private lateinit var appGrid: GridLayout
+    private lateinit var appSearch: EditText
+    private var launchableApps: List<ApplicationInfo> = emptyList()
+    private var previousWristX = Float.NaN
+    private var previousWristY = Float.NaN
+    private var previousWristAt = 0L
+    private var lastAirSwipeAt = 0L
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -102,6 +117,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         root.addView(panel, FrameLayout.LayoutParams(440, 220).apply { gravity = Gravity.CENTER })
         makePanelDraggable(panel)
+        createAppLibrary()
 
         motionReadout = makeLabel("MOTION  PITCH 0°  •  ROLL 0°", 12f)
         root.addView(motionReadout, FrameLayout.LayoutParams(-2, -2).apply {
@@ -121,13 +137,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             setPadding(5, 5, 5, 5)
             setBackgroundColor(0xDD08121D.toInt())
         }
-        listOf("AR", "VR", "CINEMA", "MOTION", "HAND").forEach { mode ->
+        listOf("AR", "VR", "CINEMA", "MOTION", "HAND", "APPS").forEach { mode ->
             val b = Button(this).apply {
                 text = mode
                 textSize = 10f
                 isAllCaps = false
                 setPadding(4, 0, 4, 0)
-                setOnClickListener { setMode(mode) }
+                setOnClickListener { if (mode == "APPS") openAppLibrary() else setMode(mode) }
             }
             controls.addView(b, LinearLayout.LayoutParams(0, 54, 1f))
         }
@@ -170,6 +186,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private fun setMode(mode: String) {
         currentMode = mode
         lastGesture = ""
+        previousWristX = Float.NaN
+        previousWristY = Float.NaN
         when (mode) {
             "AR" -> {
                 panelVisible = true
@@ -213,6 +231,123 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             cameraProvider?.unbindAll()
             startCamera()
         }
+    }
+
+
+    private fun createAppLibrary() {
+        libraryPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 16, 18, 16)
+            setBackgroundColor(0xF0121D2B.toInt())
+            elevation = 32f
+            visibility = View.GONE
+        }
+        val titleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        titleRow.addView(makeLabel("PHONE APP LIBRARY", 18f), LinearLayout.LayoutParams(0, -2, 1f))
+        titleRow.addView(Button(this).apply {
+            text = "CLOSE  ✕"; isAllCaps = false
+            setOnClickListener { closeAppLibrary() }
+        }, LinearLayout.LayoutParams(-2, 48))
+        libraryPanel.addView(titleRow)
+        appSearch = EditText(this).apply {
+            hint = "Search apps on this phone…"; singleLine = true; textSize = 15f
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFFB7C5D4.toInt())
+            setPadding(14, 6, 14, 6); setBackgroundColor(0xFF263647.toInt())
+        }
+        libraryPanel.addView(appSearch, LinearLayout.LayoutParams(-1, 52).apply { topMargin = 10; bottomMargin = 8 })
+        val scroll = ScrollView(this)
+        appGrid = GridLayout(this).apply { columnCount = 4; useDefaultMargins = true }
+        scroll.addView(appGrid)
+        libraryPanel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(libraryPanel, FrameLayout.LayoutParams(
+            (resources.displayMetrics.widthPixels * 0.86f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.82f).toInt(), Gravity.CENTER
+        ))
+        appSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refreshAppGrid(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        loadPhoneApps()
+    }
+
+    private fun loadPhoneApps() {
+        launchableApps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+            .filter { packageManager.getLaunchIntentForPackage(it.packageName) != null }
+            .sortedBy { packageManager.getApplicationLabel(it).toString().lowercase() }
+        refreshAppGrid(appSearch.text?.toString().orEmpty())
+    }
+
+    private fun refreshAppGrid(query: String) {
+        if (!::appGrid.isInitialized) return
+        appGrid.removeAllViews()
+        val filtered = launchableApps.filter { packageManager.getApplicationLabel(it).toString().contains(query, ignoreCase = true) }
+        filtered.forEachIndexed { index, info ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(6, 10, 6, 10); setBackgroundColor(0xFF1B2A3A.toInt())
+                isClickable = true; isFocusable = true
+                setOnClickListener {
+                    val launch = packageManager.getLaunchIntentForPackage(info.packageName)
+                    if (launch != null) {
+                        closeAppLibrary()
+                        try { startActivity(launch) } catch (_: Exception) {
+                            status.text = "Could not open " + packageManager.getApplicationLabel(info)
+                        }
+                    }
+                }
+            }
+            item.addView(ImageView(this).apply {
+                setImageDrawable(packageManager.getApplicationIcon(info)); scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(52, 52))
+            item.addView(TextView(this).apply {
+                text = packageManager.getApplicationLabel(info).toString(); textSize = 11f
+                maxLines = 2; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt()); setPadding(2, 6, 2, 0)
+            }, LinearLayout.LayoutParams(-1, -2))
+            val params = GridLayout.LayoutParams().apply {
+                width = 0; height = 112
+                columnSpec = GridLayout.spec(index % 4, 1f)
+                rowSpec = GridLayout.spec(index / 4)
+                setMargins(5, 5, 5, 5)
+            }
+            appGrid.addView(item, params)
+        }
+        if (filtered.isEmpty()) appGrid.addView(TextView(this).apply {
+            text = "No matching apps found"; textSize = 15f; setTextColor(0xFFFFFFFF.toInt()); setPadding(18, 24, 18, 24)
+        })
+    }
+
+    private fun openAppLibrary() {
+        if (!::libraryPanel.isInitialized) return
+        if (launchableApps.isEmpty()) loadPhoneApps()
+        libraryPanel.visibility = View.VISIBLE
+        libraryPanel.bringToFront()
+        status.text = "PHONE APP LIBRARY • " + launchableApps.size + " APPS"
+        appSearch.clearFocus()
+    }
+
+    private fun closeAppLibrary() {
+        if (::libraryPanel.isInitialized) libraryPanel.visibility = View.GONE
+    }
+
+    private fun detectAirSwipe(landmarks: List<com.google.mediapipe.tasks.components.containers.NormalizedLandmark>): String? {
+        if (landmarks.isEmpty()) return null
+        val x = landmarks[0].x(); val y = landmarks[0].y()
+        val now = SystemClock.elapsedRealtime()
+        val oldX = previousWristX; val oldY = previousWristY
+        val elapsed = now - previousWristAt
+        previousWristX = x; previousWristY = y; previousWristAt = now
+        if (oldX.isNaN() || elapsed !in 80L..900L || now - lastAirSwipeAt < 850L) return null
+        val dx = x - oldX; val dy = y - oldY
+        val swipe = when {
+            dx > 0.22f && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f -> "RIGHT"
+            dx < -0.22f && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f -> "LEFT"
+            dy < -0.22f && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.25f -> "UP"
+            dy > 0.22f && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.25f -> "DOWN"
+            else -> null
+        }
+        if (swipe != null) lastAirSwipeAt = now
+        return swipe
     }
 
     private fun makePanelDraggable(view: View) {
@@ -313,6 +448,14 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private fun handleGestureResult(result: GestureRecognizerResult) {
         val landmarks = result.landmarks().firstOrNull()
+        if (currentMode == "HAND" && landmarks != null) {
+            val swipe = detectAirSwipe(landmarks)
+            if (swipe != null) {
+                gestureReadout.text = "AIR SWIPE " + swipe
+                when (swipe) { "RIGHT", "DOWN" -> openAppLibrary(); "LEFT", "UP" -> closeAppLibrary() }
+                return
+            }
+        } else { previousWristX = Float.NaN; previousWristY = Float.NaN }
         var label = result.gestures().firstOrNull()?.firstOrNull()?.categoryName() ?: "None"
         if (landmarks != null && landmarks.size > 8) {
             val dx = landmarks[4].x() - landmarks[8].x()
@@ -341,11 +484,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             "Closed_Fist" -> {
                 panelVisible = false
                 panel.visibility = View.INVISIBLE
+                closeAppLibrary()
             }
             "Pointing_Up" -> {
                 panelVisible = true
                 panel.visibility = View.VISIBLE
-                panel.text = "POINT DETECTED\nAMITIC selection pointer"
+                panel.text = "POINT DETECTED\nOpening phone app library"
+                openAppLibrary()
             }
             "Victory" -> setMode("VR")
             "Thumb_Up" -> setMode("CINEMA")
