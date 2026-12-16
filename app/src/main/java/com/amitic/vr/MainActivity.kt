@@ -1,6 +1,9 @@
 package com.amitic.vr
 
 import android.Manifest
+import android.app.ActivityOptions
+import android.content.Intent
+import android.graphics.Rect
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.Sensor
@@ -113,7 +116,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
 
-        val header = makeLabel("AMITIC VR 3.7  •  HANDS-FREE SPACE INTERFACE", 15f)
+        val header = makeLabel("AMITIC VR 4.0  •  HANDS-FREE SPACE INTERFACE", 15f)
         root.addView(header, FrameLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.TOP or Gravity.START
             setMargins(14, 12, 0, 0)
@@ -380,8 +383,22 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     val launch = packageManager.getLaunchIntentForPackage(info.packageName)
                     if (launch != null) {
                         closeAppLibrary()
-                        try { startActivity(launch) } catch (_: Exception) {
-                            status.text = "Could not open " + packageManager.getApplicationLabel(info)
+                        try {
+                            // Request a separate freeform window where the Android
+                            // device/desktop shell supports launch bounds (e.g. DeX).
+                            val width = (resources.displayMetrics.widthPixels / 2).coerceAtLeast(1)
+                            val height = (resources.displayMetrics.heightPixels / 2).coerceAtLeast(1)
+                            val slot = index % 4
+                            val left = (slot % 2) * width
+                            val top = (slot / 2) * height
+                            val bounds = Rect(left, top, left + width, top + height)
+                            launch.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+                            val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
+                            startActivity(launch, options.toBundle())
+                        } catch (_: Exception) {
+                            try { startActivity(launch) } catch (_: Exception) {
+                                status.text = "Could not open " + packageManager.getApplicationLabel(info)
+                            }
                         }
                     }
                 }
