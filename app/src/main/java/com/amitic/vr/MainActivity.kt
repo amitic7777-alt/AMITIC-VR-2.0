@@ -250,7 +250,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }, LinearLayout.LayoutParams(-2, 48))
         libraryPanel.addView(titleRow)
         appSearch = EditText(this).apply {
-            hint = "Search apps on this phone…"; singleLine = true; textSize = 15f
+            hint = "Search apps on this phone…"; setSingleLine(true); textSize = 15f
             setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFFB7C5D4.toInt())
             setPadding(14, 6, 14, 6); setBackgroundColor(0xFF263647.toInt())
         }
