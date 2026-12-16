@@ -295,7 +295,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 panel.text = "AMITIC VR VIEWER"
                 vrLeftEye.text = "AMITIC VR\n\nIMMERSIVE SPACE\n\nFloating interface • Hand tracking\nPinch to resize • Air movement to control"
                 vrRightEye.text = ""
-                status.text = "MODE: STEREO VR • USE A PHONE VR VIEWER"
+                status.text = "MODE: IMMERSIVE SINGLE-SCREEN • HAND CONTROL"
             }
             "CINEMA" -> {
                 panelVisible = true
@@ -682,13 +682,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         SensorManager.getOrientation(matrix, orientation)
         val pitch = Math.toDegrees(orientation[1].toDouble()).toFloat()
         val roll = Math.toDegrees(orientation[2].toDouble()).toFloat()
-        if (currentMode == "MOTION" || currentMode == "AR" || currentMode == "VR") {
-            if (currentMode == "VR" && ::vrContainer.isInitialized) {
-                vrLeftEye.translationX = (-roll * 2f - 4f).coerceIn(-120f, 120f)
-                vrRightEye.translationX = 0f
-                vrLeftEye.translationY = (pitch * 2f).coerceIn(-120f, 120f)
-                vrRightEye.translationY = 0f
-            }
+        // Keep gyro parallax out of VR mode so it never fights the hand-grab
+        // coordinates. AR/MOTION retain phone-orientation feedback.
+        if (currentMode == "MOTION" || currentMode == "AR") {
             panel.translationX = (-roll * 2f).coerceIn(-110f, 110f)
             panel.translationY = (pitch * 2f).coerceIn(-110f, 110f)
             panel.rotation = (-roll * 0.12f).coerceIn(-8f, 8f)
