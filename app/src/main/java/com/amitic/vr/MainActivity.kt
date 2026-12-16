@@ -269,7 +269,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 .build()
             gestureRecognizer = GestureRecognizer.createFromOptions(this, options)
         } catch (error: Exception) {
-            gestureReadout.text = "HAND MODEL UNAVAILABLE"
+            if (::gestureReadout.isInitialized) gestureReadout.text = "HAND MODEL UNAVAILABLE"
         }
     }
 
