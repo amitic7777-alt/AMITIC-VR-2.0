@@ -10,9 +10,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
-        android:icon="@drawable/ic_launcher"
+        android:icon="@drawable/amitic_vr_logo_real"
         android:allowBackup="false"
-        android:label="AMITIC VR 4.2"
+        android:label="AMITIC VR 4.3"
         android:theme="@style/AppTheme"
         android:supportsRtl="true">
         <activity
