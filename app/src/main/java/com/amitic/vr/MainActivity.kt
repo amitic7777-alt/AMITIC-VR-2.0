@@ -57,7 +57,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private var pinchDownY = 0f
     private var pinchHoldTriggered = false
     private var previousTwoHandDistance = 0f
-    private var previousTwoHandAngle = 0f
+    private var previousTwoHandAngle = 0.0
     private var lastHandSeenAt = 0L
     private lateinit var systemMenu: LinearLayout
     private lateinit var palmHud: TextView
@@ -613,7 +613,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         } else if (!pinching && pinchActive) {
             dispatchUp(x, y)
             if (pinchHoldTriggered) feedback("RELEASE • DROP")
-            else if (now - pinchStartedAt > 1100L) { recenterWorkspace(); feedback("RECENTERED") }
+            else if (now - pinchStartedAt > 2200L) { recenterWorkspace(); feedback("RECENTERED") }
+            else if (now - pinchStartedAt > 1200L) { openSystemMenu(); feedback("LONG PINCH • SYSTEM MENU") }
             else feedback("SELECTED")
             pinchActive = false; pinchHoldTriggered = false
         }
@@ -648,7 +649,16 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val level = battery?.getIntExtra("level", -1) ?: -1; val scale = battery?.getIntExtra("scale", -1) ?: -1
         val pct = if (level >= 0 && scale > 0) "${level * 100 / scale}%" else "—"
         val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
-        palmHud.text = "STATUS HUD\nTIME  $time\nBATTERY  $pct\nNETWORK  DEVICE STATUS"
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val network = cm.activeNetwork
+        val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+        val net = when {
+            caps == null -> "OFFLINE"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "WI-FI"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "MOBILE"
+            else -> "CONNECTED"
+        }
+        palmHud.text = "STATUS HUD\nTIME  $time\nBATTERY  $pct\nNETWORK  $net"
         hudVisible = !hudVisible; palmHud.visibility = if (hudVisible) View.VISIBLE else View.GONE
     }
     private fun openSystemMenu() { systemMenu.visibility = View.VISIBLE; systemMenu.bringToFront(); feedback("SYSTEM MENU OPEN") }
@@ -665,7 +675,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private fun updateTwoHandControls(hands: List<List<com.google.mediapipe.tasks.components.containers.NormalizedLandmark>>) {
         if (hands.size < 2 || hands[0].size < 9 || hands[1].size < 9) { previousTwoHandDistance = 0f; return }
         val a = hands[0][8]; val b = hands[1][8]; val dx = a.x() - b.x(); val dy = a.y() - b.y()
-        val distance = sqrt(dx * dx + dy * dy); val angle = kotlin.math.atan2(dy, dx)
+        val distance = sqrt(dx * dx + dy * dy); val angle = kotlin.math.atan2(dy.toDouble(), dx.toDouble())
         if (previousTwoHandDistance > 0f) {
             val ratio = (distance / previousTwoHandDistance).coerceIn(0.92f, 1.08f); val v = if (currentMode == "VR") vrLeftEye else panel
             v.scaleX = (v.scaleX * ratio).coerceIn(0.55f, 2f); v.scaleY = (v.scaleY * ratio).coerceIn(0.55f, 2f)
