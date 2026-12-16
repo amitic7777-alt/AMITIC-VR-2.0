@@ -20,12 +20,30 @@ jobs:
           java-version: '17'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK
+      - name: Prepare hand gesture model
+        run: |
+          mkdir -p app/src/main/assets
+          curl -L --fail --retry 3 "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task" -o app/src/main/assets/gesture_recognizer.task
+          test -s app/src/main/assets/gesture_recognizer.task
+      - name: Configure stable debug signing
+        run: |
+          mkdir -p signing
+          echo "${{ secrets.AMITIC_KEYSTORE_B64 }}" | base64 -d > signing/amitic-debug.keystore
+      - name: Build APK
         run: gradle --no-daemon assembleDebug
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+      - name: Sign APK with stable project debug key
+        run: |
+          # The APK is already debug-signed by Gradle. Re-sign with the stable project key
+          # so updates from later CI builds install over the previous AMITIC build.
+          $ANDROID_HOME/build-tools/35.0.0/zipalign -f 4 app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/app-aligned.apk
+          $ANDROID_HOME/build-tools/35.0.0/apksigner sign --ks signing/amitic-debug.keystore --ks-pass pass:amiticvrdebug --key-pass pass:amiticvrdebug --ks-key-alias amiticvr --out app/build/outputs/apk/debug/AMITIC-VR-2.1.apk app/build/outputs/apk/debug/app-aligned.apk
+          $ANDROID_HOME/build-tools/35.0.0/apksigner verify app/build/outputs/apk/debug/AMITIC-VR-2.1.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AMITIC-VR-2.0-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: AMITIC-VR-2.1-APK
+          path: app/build/outputs/apk/debug/AMITIC-VR-2.1.apk
           if-no-files-found: error
           retention-days: 90
