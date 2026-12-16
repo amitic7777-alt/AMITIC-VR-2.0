@@ -77,8 +77,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         "THUMB UP 👍  — open Cinema mode",
         "POINT UP ☝️  — open your phone app library",
         "CLOSED FIST ✊  — hide the floating panel",
+        "PINCH  — resize the floating panel",
         "AIR SWIPE RIGHT  — open app library",
-        "AIR SWIPE LEFT  — close app library"
+        "AIR SWIPE LEFT  — close app library",
+        "THUMB DOWN 👎  — return to hands-free control mode"
     )
     private lateinit var vrContainer: LinearLayout
     private lateinit var vrLeftEye: TextView
@@ -507,7 +509,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 analyzer.setAnalyzer(cameraExecutor) { imageProxy -> analyzeFrame(imageProxy) }
                 analysis = analyzer
                 cameraProvider?.unbindAll()
-                val selector = if (currentMode == "HAND") CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                val selector = if (currentMode == "HAND" || currentMode == "VR" || tutorialStep < tutorialSteps.size) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                 cameraProvider?.bindToLifecycle(this, selector, preview, analyzer)
                 cameraRunning = true
                 status.text = "CAMERA LIVE • HAND MODEL ${if (gestureRecognizer != null) "READY" else "OFF"}"
@@ -530,7 +532,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private fun handleGestureResult(result: GestureRecognizerResult) {
         val landmarks = result.landmarks().firstOrNull()
-        if (currentMode == "HAND" && landmarks != null) {
+        if ((currentMode == "HAND" || currentMode == "VR") && landmarks != null) {
             val swipe = detectAirSwipe(landmarks)
             if (swipe != null) {
                 gestureReadout.text = "AIR SWIPE " + swipe
@@ -552,13 +554,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         gestureReadout.text = "HAND GESTURE: $label"
         if (label == "None") lastGesture = ""
-        if (currentMode != "HAND" || label == "None" || label == lastGesture) return
+        if ((currentMode != "HAND" && !(currentMode == "VR" && tutorialStep < tutorialSteps.size)) || label == "None" || label == lastGesture) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastGestureAt < 1100L) return
         lastGesture = label
         lastGestureAt = now
         if (tutorialStep < tutorialSteps.size) {
-            val expected = when (tutorialStep) { 0 -> "Open_Palm"; 1 -> "Victory"; 2 -> "Thumb_Up"; 3 -> "Pointing_Up"; 4 -> "Closed_Fist"; else -> "" }
+            val expected = when (tutorialStep) { 0 -> "Open_Palm"; 1 -> "Victory"; 2 -> "Thumb_Up"; 3 -> "Pointing_Up"; 4 -> "Closed_Fist"; 5 -> "Pinch"; else -> "" }
             if (label == expected && expected.isNotEmpty()) advanceTutorial()
         }\n        when (label) {\n            "Open_Palm" -> {
                 panelVisible = true
@@ -578,6 +580,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             }
             "Victory" -> setMode("VR")
             "Thumb_Up" -> setMode("CINEMA")
+            "Thumb_Down" -> setMode("HAND")
+            "ILoveYou" -> setMode("MOTION")
         }
     }
 
