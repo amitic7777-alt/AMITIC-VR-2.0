@@ -279,8 +279,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 panelVisible = true
                 previewView.visibility = View.GONE
                 panel.text = "AMITIC VR VIEWER"
-                vrLeftEye.text = "LEFT EYE\n\nAMITIC SPACE\n\nFloating interface\nHead tracking"
-                vrRightEye.text = "RIGHT EYE\n\nAMITIC SPACE\n\nFloating interface\nHead tracking"
+                vrLeftEye.text = "AMITIC VR\n\nIMMERSIVE SPACE\n\nFloating interface • Hand tracking\nPinch to resize • Air movement to control"
+                vrRightEye.text = ""
                 status.text = "MODE: STEREO VR • USE A PHONE VR VIEWER"
             }
             "CINEMA" -> {
