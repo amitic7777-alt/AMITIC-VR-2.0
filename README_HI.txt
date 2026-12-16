@@ -1,39 +1,48 @@
-AMITIC VR 2.0 — Phone prototype
+AMITIC VR 4.0 — Android hand-controlled immersive workspace
 
-इस version में:
-- Rear camera live preview (permission मिलने के बाद)
-- Landscape immersive fullscreen
-- Gyroscope sensor availability/status
-- Floating demo panel जिसे touch से drag किया जा सकता है
-- दो उँगलियों से panel resize किया जा सकता है
-- GitHub Actions workflow से cloud में debug APK build
+Implemented in this build:
+- Full-screen single-view VR workspace; no left/right split-screen.
+- Front-camera hand tracking powered by MediaPipe Gesture Recognizer.
+- Air pointer follows the index fingertip.
+- Thumb + index pinch grabs and repositions the active floating panel.
+- Pinch opening changes panel size.
+- Open Palm shows the panel; Closed Fist hides it.
+- Victory enters the immersive single-screen workspace.
+- Thumb Up opens Cinema mode.
+- Point Up and air-swipe gestures open/close the phone app library.
+- Searchable installed-app launcher with app icons.
+- App launch requests freeform window bounds / adjacent placement on Android builds that support it (for example compatible desktop modes).
+- Gyroscope orientation feedback for AR/MOTION modes.
+- Full-screen landscape layout and immersive system bars.
 
-महत्वपूर्ण:
-- यह Meta Quest 3 का पूरा replacement नहीं है।
-- अभी असली hand tracking / pinch-in-air / grab / hand-menu gestures शामिल नहीं हैं।
-- Panel को उँगलियों से चलाया जाता है, हवा में हाथ दिखाकर नहीं।
-- Gyroscope status/motion signal prototype है; यह अभी 3D world का पूर्ण head-tracked rendering नहीं करता।
-- Rear camera preview के साथ उसी rear camera से हाथों की tracking अलग से संभव नहीं; उसके लिए front camera या external tracking hardware तथा dedicated ML implementation चाहिए।
-- YouTube floating playback / DRM-protected video embedding शामिल नहीं है।
-- Phone-only prototype है; VR headset mode बाद में अलग से implement और test होगा।
+Gesture guide:
+- OPEN PALM: show panel
+- CLOSED FIST: hide panel
+- PINCH + MOVE: grab and reposition the active panel
+- PINCH OPEN/CLOSE: resize the active panel
+- VICTORY: enter single-screen VR workspace
+- THUMB UP: Cinema mode
+- POINT UP: open app library
+- AIR SWIPE RIGHT/DOWN: open app library
+- AIR SWIPE LEFT/UP: close app library
+- THUMB DOWN: return to hands-free mode
 
-फोन से cloud APK build:
-1. ZIP को डाउनलोड और extract करने के लिए Android पर कोई ZIP/file manager app इस्तेमाल करें।
-2. GitHub पर sign in करें और नया public/private repository AMITIC-VR-2.0 बनाएँ।
-3. Extracted project की सभी files/folders upload करें। Hidden .github/workflows/build-apk.yml भी upload होना चाहिए।
-4. Commit to main करें।
-5. Repository > Actions > Build AMITIC VR APK खोलें।
-6. Workflow run होने दें। हरे Success status के बाद run खोलें।
-7. Artifacts में AMITIC-VR-2.0-debug-APK डाउनलोड करें। ZIP artifact extract करें; अंदर app-debug.apk होगा।
-8. APK खोलें और Android prompt आने पर उस source से install permission दें।
+Important limitations:
+- This is a phone-based hand-tracking workspace, not a Meta Quest 3 replacement or an exact copy of Meta's proprietary UI.
+- It is not stereoscopic headset rendering, full 6DoF room tracking, or a spatial operating system.
+- Arbitrary third-party Android apps cannot be embedded as independent floating windows inside this app. The launcher requests Android freeform/adjacent window placement; the device OS must support and allow it. On ordinary phone mode, apps may still open full-screen.
+- Gesture accuracy depends on front-camera lighting, hand visibility, camera performance and device hardware. Actual behavior must be tested on the target phone.
+- The camera permission is required for hand tracking.
 
-अगर Actions workflow नहीं दिखे:
-- Repository > Actions में workflows enable करें।
-- `.github/workflows/build-apk.yml` path सही है या नहीं जाँचें।
-- सभी files repository के root पर हों, किसी extra nested folder के अंदर नहीं।
+Build:
+- Android / Kotlin, compileSdk 35, minSdk 26, targetSdk 35.
+- CameraX + MediaPipe Gesture Recognizer.
+- GitHub Actions workflow: .github/workflows/build-apk.yml
+- APK uses the project's stable debug signing key; this is a debug build, not a Play Store release.
 
-Build settings:
-- Kotlin / AndroidX CameraX
-- compileSdk 35, minSdk 26, targetSdk 35
-- applicationId com.amitic.vr
-- versionName 2.0
+Install:
+1. Download the APK artifact from the successful GitHub Actions run.
+2. Open the APK on Android.
+3. Allow installation from the browser/file manager if Android asks.
+4. Open AMITIC VR and grant Camera permission.
+5. Keep your hand visible in front of the front camera; use the gesture guide.
