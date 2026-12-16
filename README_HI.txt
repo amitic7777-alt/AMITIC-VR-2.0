@@ -46,3 +46,6 @@ Install:
 3. Allow installation from the browser/file manager if Android asks.
 4. Open AMITIC VR and grant Camera permission.
 5. Keep your hand visible in front of the front camera; use the gesture guide.
+
+
+AMITIC VR 4.1: hand pointer, pinch select/double pinch/hold, two-hand zoom and orbit, universal menu, recenter, palm status HUD (time, battery, network), app library and gesture feedback. Network status requires ACCESS_NETWORK_STATE permission.
