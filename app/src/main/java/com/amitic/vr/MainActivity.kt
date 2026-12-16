@@ -183,7 +183,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             visibility = View.GONE
         }
         fun eye() = TextView(this).apply {
-            text = "AMITIC VR\\n\\nFLOATING SPACE HUD\\n\\nLook around • Gesture to control"
+            text = "AMITIC VR\n\nFLOATING SPACE HUD\n\nLook around • Gesture to control"
             textSize = 19f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
@@ -215,7 +215,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         if (!::tutorialCard.isInitialized) return
         tutorialCard.visibility = if (tutorialStep < tutorialSteps.size) View.VISIBLE else View.GONE
         if (tutorialStep < tutorialSteps.size) {
-            tutorialCard.text = "TRY GESTURES\\n\\n${tutorialStep + 1} / ${tutorialSteps.size}\\n${tutorialSteps[tutorialStep]}\\n\\nNo screen touch needed"
+            tutorialCard.text = "TRY GESTURES\n\n${tutorialStep + 1} / ${tutorialSteps.size}\n${tutorialSteps[tutorialStep]}\n\nNo screen touch needed"
         } else {
             status.text = "GESTURE TOUR COMPLETE • HANDS-FREE CONTROL READY"
             tutorialCard.visibility = View.GONE
@@ -268,22 +268,22 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 panelVisible = true
                 previewView.visibility = View.VISIBLE
                 panel.visibility = View.VISIBLE
-                panel.text = "AMITIC AR PANEL\\nCamera passthrough + floating overlay\\nTilt • Drag • Pinch"
+                panel.text = "AMITIC AR PANEL\nCamera passthrough + floating overlay\nTilt • Drag • Pinch"
                 status.text = "MODE: AR OVERLAY"
             }
             "VR" -> {
                 panelVisible = true
                 previewView.visibility = View.GONE
                 panel.text = "AMITIC VR VIEWER"
-                vrLeftEye.text = "LEFT EYE\\n\\nAMITIC SPACE\\n\\nFloating interface\\nHead tracking"
-                vrRightEye.text = "RIGHT EYE\\n\\nAMITIC SPACE\\n\\nFloating interface\\nHead tracking"
+                vrLeftEye.text = "LEFT EYE\n\nAMITIC SPACE\n\nFloating interface\nHead tracking"
+                vrRightEye.text = "RIGHT EYE\n\nAMITIC SPACE\n\nFloating interface\nHead tracking"
                 status.text = "MODE: STEREO VR • USE A PHONE VR VIEWER"
             }
             "CINEMA" -> {
                 panelVisible = true
                 previewView.visibility = View.VISIBLE
                 panel.visibility = View.VISIBLE
-                panel.text = "AMITIC CINEMA\\nWide-screen floating theatre panel\\nGesture control active"
+                panel.text = "AMITIC CINEMA\nWide-screen floating theatre panel\nGesture control active"
                 panel.textSize = 20f
                 status.text = "MODE: CINEMA THEATRE"
             }
@@ -291,14 +291,14 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 panelVisible = true
                 previewView.visibility = View.VISIBLE
                 panel.visibility = View.VISIBLE
-                panel.text = "MOTION CONTROL\\nPhone orientation moves this panel\\nPitch and roll shown below"
+                panel.text = "MOTION CONTROL\nPhone orientation moves this panel\nPitch and roll shown below"
                 status.text = "MODE: GYROSCOPE CONTROL"
             }
             "HAND" -> {
                 panelVisible = true
                 previewView.visibility = View.VISIBLE
                 panel.visibility = View.VISIBLE
-                panel.text = "HAND CONTROL ACTIVE\\nAir gestures control AMITIC VR"
+                panel.text = "HAND CONTROL ACTIVE\nAir gestures control AMITIC VR"
                 status.text = "MODE: FRONT CAMERA HAND TRACKING"
             }
         }
