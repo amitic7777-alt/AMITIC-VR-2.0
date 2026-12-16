@@ -28,15 +28,11 @@ jobs:
       - name: Configure stable debug signing
         run: |
           mkdir -p signing
-          echo "${{ secrets.AMITIC_KEYSTORE_B64 }}" | base64 -d > signing/amitic-debug.keystore
+          base64 -d .github/keystore/amitic-debug.keystore.b64 > signing/amitic-debug.keystore
       - name: Build APK
         run: gradle --no-daemon assembleDebug
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
       - name: Sign APK with stable project debug key
         run: |
-          # The APK is already debug-signed by Gradle. Re-sign with the stable project key
-          # so updates from later CI builds install over the previous AMITIC build.
           $ANDROID_HOME/build-tools/35.0.0/zipalign -f 4 app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/app-aligned.apk
           $ANDROID_HOME/build-tools/35.0.0/apksigner sign --ks signing/amitic-debug.keystore --ks-pass pass:amiticvrdebug --key-pass pass:amiticvrdebug --ks-key-alias amiticvr --out app/build/outputs/apk/debug/AMITIC-VR-2.1.apk app/build/outputs/apk/debug/app-aligned.apk
           $ANDROID_HOME/build-tools/35.0.0/apksigner verify app/build/outputs/apk/debug/AMITIC-VR-2.1.apk
