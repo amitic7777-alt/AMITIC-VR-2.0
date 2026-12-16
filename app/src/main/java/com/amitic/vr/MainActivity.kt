@@ -46,6 +46,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var previewView: PreviewView
     private lateinit var status: TextView
     private lateinit var panel: TextView
+    private lateinit var airPointer: TextView
+    private var pinchActive = false
     private lateinit var motionReadout: TextView
     private lateinit var gestureReadout: TextView
     private lateinit var sensorManager: SensorManager
@@ -134,6 +136,15 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         root.addView(panel, FrameLayout.LayoutParams(440, 220).apply { gravity = Gravity.CENTER })
         makePanelDraggable(panel)
+        airPointer = TextView(this).apply {
+            text = "●"
+            textSize = 25f
+            setTextColor(0xFF65E8FF.toInt())
+            setShadowLayer(14f, 0f, 0f, 0xFF65E8FF.toInt())
+            visibility = View.GONE
+            elevation = 60f
+        }
+        root.addView(airPointer, FrameLayout.LayoutParams(52, 52))
         createAppLibrary()
 
         motionReadout = makeLabel("MOTION  PITCH 0°  •  ROLL 0°", 12f)
@@ -545,16 +556,24 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             }
         } else { previousWristX = Float.NaN; previousWristY = Float.NaN }
         var label = result.gestures().firstOrNull()?.firstOrNull()?.categoryName() ?: "None"
+        var pinching = false
         if (landmarks != null && landmarks.size > 8) {
             val dx = landmarks[4].x() - landmarks[8].x()
             val dy = landmarks[4].y() - landmarks[8].y()
             val distance = sqrt(dx * dx + dy * dy)
-            if (distance < 0.065f) {
+            pinching = distance < 0.065f
+            if (pinching) {
                 label = "Pinch"
+                // Thumb-index opening controls the active floating surface size.
                 pinchScale = (0.8f + (distance / 0.065f) * 0.55f).coerceIn(0.8f, 1.35f)
-                panel.scaleX = pinchScale
-                panel.scaleY = pinchScale
+                val target = if (currentMode == "VR") vrLeftEye else panel
+                target.scaleX = pinchScale
+                target.scaleY = pinchScale
             }
+            updateAirPointer(landmarks, pinching)
+        } else {
+            airPointer.visibility = View.GONE
+            pinchActive = false
         }
         gestureReadout.text = "HAND GESTURE: $label"
         if (label == "None") lastGesture = ""
@@ -571,11 +590,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             "Open_Palm" -> {
                 panelVisible = true
                 panel.visibility = View.VISIBLE
+                if (currentMode == "VR") vrLeftEye.visibility = View.VISIBLE
                 panel.text = "OPEN PALM DETECTED\nPanel shown"
             }
             "Closed_Fist" -> {
                 panelVisible = false
                 panel.visibility = View.INVISIBLE
+                if (currentMode == "VR") vrLeftEye.visibility = View.INVISIBLE
                 closeAppLibrary()
             }
             "Pointing_Up" -> {
@@ -588,6 +609,35 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             "Thumb_Up" -> setMode("CINEMA")
             "Thumb_Down" -> setMode("HAND")
             "ILoveYou" -> setMode("MOTION")
+        }
+    }
+
+    /**
+     * Camera-based air pointer. Pinch grabs and repositions the active surface;
+     * thumb/index opening scales it. This is 2D hand interaction, not headset 6DoF.
+     */
+    private fun updateAirPointer(
+        landmarks: List<com.google.mediapipe.tasks.components.containers.NormalizedLandmark>,
+        pinching: Boolean
+    ) {
+        if (root.width <= 0 || root.height <= 0 || landmarks.size <= 8) return
+        val tip = landmarks[8]
+        val x = ((1f - tip.x()) * root.width).coerceIn(0f, root.width.toFloat())
+        val y = (tip.y() * root.height).coerceIn(0f, root.height.toFloat())
+        airPointer.visibility = View.VISIBLE
+        airPointer.x = (x - airPointer.width / 2f).coerceIn(0f, (root.width - airPointer.width).coerceAtLeast(0).toFloat())
+        airPointer.y = (y - airPointer.height / 2f).coerceIn(0f, (root.height - airPointer.height).coerceAtLeast(0).toFloat())
+
+        val target: View = if (currentMode == "VR") vrLeftEye else panel
+        if (pinching) {
+            val targetX = (x - target.width / 2f).coerceIn(0f, (root.width - target.width).coerceAtLeast(0).toFloat())
+            val targetY = (y - target.height / 2f).coerceIn(0f, (root.height - target.height).coerceAtLeast(0).toFloat())
+            target.x = targetX
+            target.y = targetY
+            pinchActive = true
+        } else if (pinchActive) {
+            pinchActive = false
+            status.text = "AIR GRAB RELEASED • PANEL PLACED"
         }
     }
 
