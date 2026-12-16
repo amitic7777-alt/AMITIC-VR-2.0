@@ -536,7 +536,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             val swipe = detectAirSwipe(landmarks)
             if (swipe != null) {
                 gestureReadout.text = "AIR SWIPE " + swipe
-                when (swipe) { "RIGHT", "DOWN" -> { openAppLibrary(); if (tutorialStep == 7) advanceTutorial() }; "LEFT", "UP" -> { closeAppLibrary(); if (tutorialStep == 6) advanceTutorial() } }
+                when (swipe) { "RIGHT", "DOWN" -> { openAppLibrary(); if (tutorialStep == 6) advanceTutorial() }; "LEFT", "UP" -> { closeAppLibrary(); if (tutorialStep == 7) advanceTutorial() } }
                 return
             }
         } else { previousWristX = Float.NaN; previousWristY = Float.NaN }
@@ -562,7 +562,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         if (tutorialStep < tutorialSteps.size) {
             val expected = when (tutorialStep) { 0 -> "Open_Palm"; 1 -> "Victory"; 2 -> "Thumb_Up"; 3 -> "Pointing_Up"; 4 -> "Closed_Fist"; 5 -> "Pinch"; 7 -> "Thumb_Down"; else -> "" }
             if (label == expected && expected.isNotEmpty()) advanceTutorial()
-        }\n        when (label) {\n            "Open_Palm" -> {
+        }
+        when (label) {
+            "Open_Palm" -> {
                 panelVisible = true
                 panel.visibility = View.VISIBLE
                 panel.text = "OPEN PALM DETECTED\nPanel shown"
@@ -610,7 +612,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val pitch = Math.toDegrees(orientation[1].toDouble()).toFloat()
         val roll = Math.toDegrees(orientation[2].toDouble()).toFloat()
         if (currentMode == "MOTION" || currentMode == "AR" || currentMode == "VR") {
-            if (currentMode == "VR" && ::vrContainer.isInitialized) {\n                vrLeftEye.translationX = (-roll * 2f - 4f).coerceIn(-120f, 120f)\n                vrRightEye.translationX = (-roll * 2f + 4f).coerceIn(-120f, 120f)\n                vrLeftEye.translationY = (pitch * 2f).coerceIn(-120f, 120f)\n                vrRightEye.translationY = (pitch * 2f).coerceIn(-120f, 120f)\n            }\n            panel.translationX = (-roll * 2f).coerceIn(-110f, 110f)
+            if (currentMode == "VR" && ::vrContainer.isInitialized) {
+                vrLeftEye.translationX = (-roll * 2f - 4f).coerceIn(-120f, 120f)
+                vrRightEye.translationX = (-roll * 2f + 4f).coerceIn(-120f, 120f)
+                vrLeftEye.translationY = (pitch * 2f).coerceIn(-120f, 120f)
+                vrRightEye.translationY = (pitch * 2f).coerceIn(-120f, 120f)
+            }
+            panel.translationX = (-roll * 2f).coerceIn(-110f, 110f)
             panel.translationY = (pitch * 2f).coerceIn(-110f, 110f)
             panel.rotation = (-roll * 0.12f).coerceIn(-8f, 8f)
         }
