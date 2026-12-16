@@ -68,6 +68,21 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private var previousWristY = Float.NaN
     private var previousWristAt = 0L
     private var lastAirSwipeAt = 0L
+    private lateinit var controlsBar: LinearLayout
+    private lateinit var tutorialCard: TextView
+    private var tutorialStep = 0
+    private val tutorialSteps = listOf(
+        "OPEN PALM  — show your open hand to reveal the floating panel",
+        "VICTORY ✌️  — switch to VR split-screen view",
+        "THUMB UP 👍  — open Cinema mode",
+        "POINT UP ☝️  — open your phone app library",
+        "CLOSED FIST ✊  — hide the floating panel",
+        "AIR SWIPE RIGHT  — open app library",
+        "AIR SWIPE LEFT  — close app library"
+    )
+    private lateinit var vrContainer: LinearLayout
+    private lateinit var vrLeftEye: TextView
+    private lateinit var vrRightEye: TextView
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -94,7 +109,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
 
-        val header = makeLabel("AMITIC VR 3.5  •  IMMERSIVE CONTROL", 15f)
+        val header = makeLabel("AMITIC VR 3.7  •  HANDS-FREE SPACE INTERFACE", 15f)
         root.addView(header, FrameLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.TOP or Gravity.START
             setMargins(14, 12, 0, 0)
@@ -131,7 +146,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             setMargins(0, 0, 14, 100)
         })
 
-        val controls = LinearLayout(this).apply {
+        controlsBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(5, 5, 5, 5)
@@ -147,17 +162,19 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             }
             controls.addView(b, LinearLayout.LayoutParams(0, 54, 1f))
         }
-        root.addView(controls, FrameLayout.LayoutParams(-1, 62).apply {
+        root.addView(controlsBar, FrameLayout.LayoutParams(-1, 62).apply {
             gravity = Gravity.BOTTOM
             setMargins(8, 0, 8, 12)
         })
 
         setContentView(root)
-        setMode("AR")
+        createVrStereoView()
+        createTutorialOverlay()
+        setMode("HAND")
         requestCamera()
     }
 
-    private fun makeLabel(value: String, size: Float) = TextView(this).apply {
+    private fun createVrStereoView() {\n        vrContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; visibility = View.GONE }\n        fun eye() = TextView(this).apply { text = "AMITIC VR\\n\\nFLOATING SPACE HUD\\n\\nLook around • Gesture to control"; textSize = 19f; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt()); setPadding(18, 18, 18, 18); setBackgroundColor(0xFF071522.toInt()); elevation = 24f }\n        vrLeftEye = eye(); vrRightEye = eye()\n        vrContainer.addView(vrLeftEye, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(3, 12, 3, 12) })\n        vrContainer.addView(vrRightEye, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(3, 12, 3, 12) })\n        root.addView(vrContainer, FrameLayout.LayoutParams(-1, -1))\n    }\n\n    private fun createTutorialOverlay() {\n        tutorialCard = TextView(this).apply { textSize = 18f; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt()); setPadding(30, 26, 30, 26); setBackgroundColor(0xE6192D42.toInt()); elevation = 40f }\n        root.addView(tutorialCard, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.72f).toInt(), -2, Gravity.CENTER))\n        showTutorialStep()\n    }\n\n    private fun showTutorialStep() {\n        if (!::tutorialCard.isInitialized) return\n        tutorialCard.visibility = if (tutorialStep < tutorialSteps.size) View.VISIBLE else View.GONE\n        if (tutorialStep < tutorialSteps.size) tutorialCard.text = "TRY GESTURES\\n\\n${tutorialStep + 1} / ${tutorialSteps.size}\\n${tutorialSteps[tutorialStep]}\\n\\nNo screen touch needed"\n        else { status.text = "GESTURE TOUR COMPLETE • HANDS-FREE CONTROL READY"; tutorialCard.visibility = View.GONE }\n    }\n\n    private fun advanceTutorial() { if (tutorialStep < tutorialSteps.size) { tutorialStep++; showTutorialStep() } }\n\n    private fun makeLabel(value: String, size: Float) = TextView(this).apply {
         text = value
         textSize = size
         setTextColor(0xFFFFFFFF.toInt())
@@ -186,25 +203,28 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private fun setMode(mode: String) {
         currentMode = mode
         lastGesture = ""
+        controlsBar.visibility = if (mode == "HAND" || mode == "VR") View.GONE else View.VISIBLE
+        vrContainer.visibility = if (mode == "VR") View.VISIBLE else View.GONE
+        panel.visibility = if (mode == "VR") View.GONE else View.VISIBLE
         previousWristX = Float.NaN
         previousWristY = Float.NaN
         when (mode) {
-            "AR" -> {
+            "AR" -> {\n                previewView.visibility = View.VISIBLE
                 panelVisible = true
                 panel.visibility = View.VISIBLE
                 previewView.visibility = View.VISIBLE
                 panel.text = "AMITIC AR PANEL\nCamera passthrough + floating overlay\nTilt • Drag • Pinch"
                 status.text = "MODE: AR OVERLAY"
             }
-            "VR" -> {
+            "VR" -> {\n                previewView.visibility = View.GONE
                 panelVisible = true
                 panel.visibility = View.VISIBLE
                 previewView.visibility = View.VISIBLE
-                panel.text = "AMITIC VR VIEWER\nMotion-tracked floating interface\nFor immersive stereo use a compatible VR viewer"
+                panel.text = "AMITIC VR VIEWER\\nMotion-tracked floating interface"\n                vrLeftEye.text = "LEFT EYE\\n\\nAMITIC SPACE\\n\\nFloating interface\\nHead tracking"\n                vrRightEye.text = "RIGHT EYE\\n\\nAMITIC SPACE\\n\\nFloating interface\\nHead tracking"
                 panel.textSize = 18f
                 status.text = "MODE: VR VIEWER • PHONE MOTION TRACKING"
             }
-            "CINEMA" -> {
+            "CINEMA" -> {\n                previewView.visibility = View.VISIBLE
                 panelVisible = true
                 panel.visibility = View.VISIBLE
                 previewView.visibility = View.VISIBLE
@@ -212,18 +232,18 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 panel.textSize = 20f
                 status.text = "MODE: CINEMA THEATRE"
             }
-            "MOTION" -> {
+            "MOTION" -> {\n                previewView.visibility = View.VISIBLE
                 panelVisible = true
                 panel.visibility = View.VISIBLE
                 previewView.visibility = View.VISIBLE
                 panel.text = "MOTION CONTROL\nPhone orientation moves this panel\nPitch and roll shown below"
                 status.text = "MODE: GYROSCOPE CONTROL"
             }
-            "HAND" -> {
+            "HAND" -> {\n                previewView.visibility = View.VISIBLE
                 panelVisible = true
                 panel.visibility = View.VISIBLE
                 previewView.visibility = View.VISIBLE
-                panel.text = "HAND CONTROL ACTIVE\nShow one hand to the front camera\nOpen palm • Fist • Point • Victory • Thumb up • Pinch"
+                panel.text = "HAND CONTROL ACTIVE\\nAir gestures control AMITIC VR"
                 status.text = "MODE: FRONT CAMERA HAND TRACKING"
             }
         }
@@ -462,7 +482,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             val swipe = detectAirSwipe(landmarks)
             if (swipe != null) {
                 gestureReadout.text = "AIR SWIPE " + swipe
-                when (swipe) { "RIGHT", "DOWN" -> openAppLibrary(); "LEFT", "UP" -> closeAppLibrary() }
+                when (swipe) { "RIGHT", "DOWN" -> { openAppLibrary(); if (tutorialStep == 5) advanceTutorial() }; "LEFT", "UP" -> { closeAppLibrary(); if (tutorialStep == 6) advanceTutorial() } }
                 return
             }
         } else { previousWristX = Float.NaN; previousWristY = Float.NaN }
@@ -485,8 +505,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         if (now - lastGestureAt < 1100L) return
         lastGesture = label
         lastGestureAt = now
-        when (label) {
-            "Open_Palm" -> {
+        if (tutorialStep < tutorialSteps.size) {\n            val expected = when (tutorialStep) { 0 -> "Open_Palm"; 1 -> "Victory"; 2 -> "Thumb_Up"; 3 -> "Pointing_Up"; 4 -> "Closed_Fist"; else -> "" }\n            if (label == expected && expected.isNotEmpty()) advanceTutorial()\n        }\n        when (label) {\n            "Open_Palm" -> {
                 panelVisible = true
                 panel.visibility = View.VISIBLE
                 panel.text = "OPEN PALM DETECTED\nPanel shown"
@@ -532,7 +551,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val pitch = Math.toDegrees(orientation[1].toDouble()).toFloat()
         val roll = Math.toDegrees(orientation[2].toDouble()).toFloat()
         if (currentMode == "MOTION" || currentMode == "AR" || currentMode == "VR") {
-            panel.translationX = (-roll * 2f).coerceIn(-110f, 110f)
+            if (currentMode == "VR" && ::vrContainer.isInitialized) {\n                vrLeftEye.translationX = (-roll * 2f - 4f).coerceIn(-120f, 120f)\n                vrRightEye.translationX = (-roll * 2f + 4f).coerceIn(-120f, 120f)\n                vrLeftEye.translationY = (pitch * 2f).coerceIn(-120f, 120f)\n                vrRightEye.translationY = (pitch * 2f).coerceIn(-120f, 120f)\n            }\n            panel.translationX = (-roll * 2f).coerceIn(-110f, 110f)
             panel.translationY = (pitch * 2f).coerceIn(-110f, 110f)
             panel.rotation = (-roll * 0.12f).coerceIn(-8f, 8f)
         }
