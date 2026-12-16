@@ -51,6 +51,17 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var panel: TextView
     private lateinit var airPointer: TextView
     private var pinchActive = false
+    private var pinchStartedAt = 0L
+    private var pinchTapCount = 0
+    private var pinchDownX = 0f
+    private var pinchDownY = 0f
+    private var pinchHoldTriggered = false
+    private var previousTwoHandDistance = 0f
+    private var previousTwoHandAngle = 0f
+    private var lastHandSeenAt = 0L
+    private lateinit var systemMenu: LinearLayout
+    private lateinit var palmHud: TextView
+    private var hudVisible = false
     private lateinit var motionReadout: TextView
     private lateinit var gestureReadout: TextView
     private lateinit var sensorManager: SensorManager
@@ -148,6 +159,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             elevation = 60f
         }
         root.addView(airPointer, FrameLayout.LayoutParams(52, 52))
+        createSystemOverlays()
         createAppLibrary()
 
         motionReadout = makeLabel("MOTION  PITCH 0°  •  ROLL 0°", 12f)
@@ -260,6 +272,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             val options = GestureRecognizer.GestureRecognizerOptions.builder()
                 .setBaseOptions(BaseOptions.builder().setModelAssetPath("gesture_recognizer.task").build())
                 .setRunningMode(RunningMode.LIVE_STREAM)
+                .setNumHands(2)
                 .setResultListener { result: GestureRecognizerResult, _ ->
                     runOnUiThread { handleGestureResult(result) }
                 }
@@ -563,101 +576,105 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private fun handleGestureResult(result: GestureRecognizerResult) {
-        val landmarks = result.landmarks().firstOrNull()
-        if ((currentMode == "HAND" || currentMode == "VR" || tutorialStep < tutorialSteps.size) && landmarks != null) {
-            val swipe = detectAirSwipe(landmarks)
-            if (swipe != null) {
-                gestureReadout.text = "AIR SWIPE " + swipe
-                when (swipe) { "RIGHT", "DOWN" -> { openAppLibrary(); if (tutorialStep == 6) advanceTutorial() }; "LEFT", "UP" -> { closeAppLibrary(); if (tutorialStep == 7) advanceTutorial() } }
-                return
-            }
-        } else { previousWristX = Float.NaN; previousWristY = Float.NaN }
-        var label = result.gestures().firstOrNull()?.firstOrNull()?.categoryName() ?: "None"
-        var pinching = false
-        if (landmarks != null && landmarks.size > 8) {
-            val dx = landmarks[4].x() - landmarks[8].x()
-            val dy = landmarks[4].y() - landmarks[8].y()
-            val distance = sqrt(dx * dx + dy * dy)
-            pinching = distance < 0.065f
-            if (pinching) {
-                label = "Pinch"
-                // Thumb-index opening controls the active floating surface size.
-                pinchScale = (0.8f + (distance / 0.065f) * 0.55f).coerceIn(0.8f, 1.35f)
-                val target = if (currentMode == "VR") vrLeftEye else panel
-                target.scaleX = pinchScale
-                target.scaleY = pinchScale
-            }
-            updateAirPointer(landmarks, pinching)
-        } else {
-            airPointer.visibility = View.GONE
-            pinchActive = false
-        }
-        gestureReadout.text = "HAND GESTURE: $label"
-        if (label == "None") lastGesture = ""
-        if ((currentMode != "HAND" && currentMode != "VR" && tutorialStep >= tutorialSteps.size) || label == "None" || label == lastGesture) return
+        val hands = result.landmarks()
         val now = SystemClock.elapsedRealtime()
-        if (now - lastGestureAt < 1100L) return
-        lastGesture = label
-        lastGestureAt = now
-        if (tutorialStep < tutorialSteps.size) {
-            val expected = when (tutorialStep) { 0 -> "Open_Palm"; 1 -> "Victory"; 2 -> "Thumb_Up"; 3 -> "Pointing_Up"; 4 -> "Closed_Fist"; 5 -> "Pinch"; 8 -> "Thumb_Down"; else -> "" }
-            if (label == expected && expected.isNotEmpty()) advanceTutorial()
+        if (hands.isEmpty()) {
+            if (now - lastHandSeenAt > 650L) {
+                airPointer.visibility = View.GONE
+                gestureReadout.text = "SHOW YOUR HAND IN FRONT OF CAMERA"
+                pinchActive = false
+                previousTwoHandDistance = 0f
+            }
+            return
         }
-        when (label) {
-            "Open_Palm" -> {
-                panelVisible = true
-                panel.visibility = View.VISIBLE
-                if (currentMode == "VR") vrLeftEye.visibility = View.VISIBLE
-                panel.text = "OPEN PALM DETECTED\nPanel shown"
+        lastHandSeenAt = now
+        val primary = hands[0]
+        if (primary.size < 21) return
+        val label = result.gestures().firstOrNull()?.firstOrNull()?.categoryName() ?: "None"
+        val dx = primary[4].x() - primary[8].x()
+        val dy = primary[4].y() - primary[8].y()
+        val pinching = sqrt(dx * dx + dy * dy) < 0.055f
+        val x = ((1f - primary[8].x()) * root.width).coerceIn(0f, root.width.toFloat())
+        val y = (primary[8].y() * root.height).coerceIn(0f, root.height.toFloat())
+        updatePointer(x, y)
+        updateTwoHandControls(hands)
+        gestureReadout.text = "HAND: " + (if (pinching) "PINCH" else label.uppercase()) + " • " + hands.size + " HAND(S)"
+        if (pinching && !pinchActive) {
+            pinchActive = true; pinchStartedAt = now; pinchDownX = x; pinchDownY = y; pinchHoldTriggered = false
+            pinchTapCount = if (now - lastPinchAt < 420L) 2 else 1
+            lastPinchAt = now
+            if (pinchTapCount == 2) { feedback("DOUBLE PINCH • OPEN APP LIBRARY"); openAppLibrary(); dispatchTap(x, y) }
+            else { feedback("PINCH • SELECT"); dispatchDown(x, y) }
+        } else if (pinching && pinchActive) {
+            if (now - pinchStartedAt > 280L) {
+                if (!pinchHoldTriggered) { pinchHoldTriggered = true; feedback("PINCH HOLD • GRAB") }
+                dispatchMove(x, y)
             }
-            "Closed_Fist" -> {
-                panelVisible = false
-                panel.visibility = View.INVISIBLE
-                if (currentMode == "VR") vrLeftEye.visibility = View.INVISIBLE
-                closeAppLibrary()
-            }
-            "Pointing_Up" -> {
-                panelVisible = true
-                panel.visibility = View.VISIBLE
-                panel.text = "POINT DETECTED\nOpening phone app library"
-                openAppLibrary()
-            }
-            "Victory" -> setMode("VR")
-            "Thumb_Up" -> setMode("CINEMA")
-            "Thumb_Down" -> setMode("HAND")
-            "ILoveYou" -> setMode("MOTION")
+        } else if (!pinching && pinchActive) {
+            dispatchUp(x, y)
+            if (pinchHoldTriggered) feedback("RELEASE • DROP")
+            else if (now - pinchStartedAt > 1100L) { recenterWorkspace(); feedback("RECENTERED") }
+            else feedback("SELECTED")
+            pinchActive = false; pinchHoldTriggered = false
         }
-    }
-
-    /**
-     * Camera-based air pointer. Pinch grabs and repositions the active surface;
-     * thumb/index opening scales it. This is 2D hand interaction, not headset 6DoF.
-     */
-    private fun updateAirPointer(
-        landmarks: List<com.google.mediapipe.tasks.components.containers.NormalizedLandmark>,
-        pinching: Boolean
-    ) {
-        if (root.width <= 0 || root.height <= 0 || landmarks.size <= 8) return
-        val tip = landmarks[8]
-        val x = ((1f - tip.x()) * root.width).coerceIn(0f, root.width.toFloat())
-        val y = (tip.y() * root.height).coerceIn(0f, root.height.toFloat())
-        airPointer.visibility = View.VISIBLE
-        airPointer.x = (x - airPointer.width / 2f).coerceIn(0f, (root.width - airPointer.width).coerceAtLeast(0).toFloat())
-        airPointer.y = (y - airPointer.height / 2f).coerceIn(0f, (root.height - airPointer.height).coerceAtLeast(0).toFloat())
-
-        val target: View = if (currentMode == "VR") vrLeftEye else panel
-        if (pinching) {
-            val targetX = (x - target.width / 2f).coerceIn(0f, (root.width - target.width).coerceAtLeast(0).toFloat())
-            val targetY = (y - target.height / 2f).coerceIn(0f, (root.height - target.height).coerceAtLeast(0).toFloat())
-            target.x = targetX
-            target.y = targetY
-            pinchActive = true
-        } else if (pinchActive) {
-            pinchActive = false
-            status.text = "AIR GRAB RELEASED • PANEL PLACED"
+        val swipe = detectAirSwipe(primary)
+        if (swipe != null && !pinchActive) {
+            feedback("SWIPE " + swipe)
+            if (swipe == "RIGHT" || swipe == "DOWN") openAppLibrary() else closeAppLibrary()
+        }
+        if (!pinchActive) when (label) {
+            "Open_Palm" -> { panelVisible = true; panel.visibility = View.VISIBLE; if (currentMode == "VR") vrLeftEye.visibility = View.VISIBLE; togglePalmHud(); feedback("OPEN PALM • STATUS HUD") }
+            "Closed_Fist" -> { panelVisible = false; panel.visibility = View.INVISIBLE; if (currentMode == "VR") vrLeftEye.visibility = View.INVISIBLE; closeAppLibrary(); feedback("FIST • HIDE PANEL") }
+            "Pointing_Up" -> { openAppLibrary(); feedback("POINT • APP LIBRARY") }
+            "Victory" -> { setMode("VR"); feedback("IMMERSIVE WORKSPACE") }
+            "Thumb_Up" -> { feedback("THUMBS UP • CONFIRMED"); if (currentMode != "CINEMA") setMode("CINEMA") }
+            "Thumb_Down" -> { closeSystemMenu(); closeAppLibrary(); setMode("HAND"); feedback("CANCEL / PAUSE") }
+            "ILoveYou" -> { setMode("HAND"); feedback("WAKE UP") }
         }
     }
 
+    private fun createSystemOverlays() {
+        systemMenu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 16, 20, 16); setBackgroundColor(0xF0182638.toInt()); elevation = 70f; visibility = View.GONE }
+        systemMenu.addView(makeLabel("AMITIC UNIVERSAL MENU", 18f))
+        val actions = listOf("HOME", "APPS", "CINEMA", "RECENTER", "CLOSE")
+        actions.forEach { action -> systemMenu.addView(Button(this).apply { text = action; isAllCaps = false; setOnClickListener { when (action) { "HOME" -> setMode("HAND"); "APPS" -> openAppLibrary(); "CINEMA" -> setMode("CINEMA"); "RECENTER" -> recenterWorkspace() }; closeSystemMenu() } }, LinearLayout.LayoutParams(-1, 48)) }
+        root.addView(systemMenu, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.46f).toInt(), -2, Gravity.CENTER))
+        palmHud = makeLabel("AMITIC STATUS", 14f).apply { visibility = View.GONE; elevation = 80f }
+        root.addView(palmHud, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, 58, 18, 0) })
+    }
+
+    private fun togglePalmHud() {
+        val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra("level", -1) ?: -1; val scale = battery?.getIntExtra("scale", -1) ?: -1
+        val pct = if (level >= 0 && scale > 0) "${level * 100 / scale}%" else "—"
+        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+        palmHud.text = "STATUS HUD\nTIME  $time\nBATTERY  $pct\nNETWORK  DEVICE STATUS"
+        hudVisible = !hudVisible; palmHud.visibility = if (hudVisible) View.VISIBLE else View.GONE
+    }
+    private fun openSystemMenu() { systemMenu.visibility = View.VISIBLE; systemMenu.bringToFront(); feedback("SYSTEM MENU OPEN") }
+    private fun closeSystemMenu() { if (::systemMenu.isInitialized) systemMenu.visibility = View.GONE }
+    private fun recenterWorkspace() { val v = if (currentMode == "VR") vrLeftEye else panel; v.rotation = 0f; v.scaleX = 1f; v.scaleY = 1f; v.translationX = 0f; v.translationY = 0f; v.x = (root.width - v.width) / 2f; v.y = (root.height - v.height) / 2f; status.text = "VIEW RECENTERED" }
+    private fun feedback(message: String) { status.text = message; gestureReadout.text = message }
+    private fun updatePointer(x: Float, y: Float) { airPointer.visibility = View.VISIBLE; airPointer.x = (x - airPointer.width / 2f).coerceIn(0f, (root.width - airPointer.width).coerceAtLeast(0).toFloat()); airPointer.y = (y - airPointer.height / 2f).coerceIn(0f, (root.height - airPointer.height).coerceAtLeast(0).toFloat()) }
+    private fun dispatchTouch(action: Int, x: Float, y: Float) { val t = SystemClock.uptimeMillis(); root.dispatchTouchEvent(MotionEvent.obtain(t, t, action, x, y, 0)) }
+    private fun dispatchDown(x: Float, y: Float) = dispatchTouch(MotionEvent.ACTION_DOWN, x, y)
+    private fun dispatchMove(x: Float, y: Float) = dispatchTouch(MotionEvent.ACTION_MOVE, x, y)
+    private fun dispatchUp(x: Float, y: Float) = dispatchTouch(MotionEvent.ACTION_UP, x, y)
+    private fun dispatchTap(x: Float, y: Float) { dispatchDown(x, y); dispatchUp(x, y) }
+
+    private fun updateTwoHandControls(hands: List<List<com.google.mediapipe.tasks.components.containers.NormalizedLandmark>>) {
+        if (hands.size < 2 || hands[0].size < 9 || hands[1].size < 9) { previousTwoHandDistance = 0f; return }
+        val a = hands[0][8]; val b = hands[1][8]; val dx = a.x() - b.x(); val dy = a.y() - b.y()
+        val distance = sqrt(dx * dx + dy * dy); val angle = kotlin.math.atan2(dy, dx)
+        if (previousTwoHandDistance > 0f) {
+            val ratio = (distance / previousTwoHandDistance).coerceIn(0.92f, 1.08f); val v = if (currentMode == "VR") vrLeftEye else panel
+            v.scaleX = (v.scaleX * ratio).coerceIn(0.55f, 2f); v.scaleY = (v.scaleY * ratio).coerceIn(0.55f, 2f)
+            var da = angle - previousTwoHandAngle; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI
+            v.rotation = (v.rotation + Math.toDegrees(da).toFloat()).coerceIn(-180f, 180f)
+            if (kotlin.math.abs(ratio - 1f) > 0.025f) feedback(if (ratio > 1f) "TWO-HAND ZOOM IN" else "TWO-HAND ZOOM OUT") else if (kotlin.math.abs(da) > 0.06f) feedback("TWO-HAND ORBIT")
+        }
+        previousTwoHandDistance = distance; previousTwoHandAngle = angle
+    }
     private fun stopCamera() {
         cameraProvider?.unbindAll()
         cameraRunning = false
