@@ -27,10 +27,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var previewView: PreviewView
     private lateinit var status: TextView
     private lateinit var sensorManager: SensorManager
-    private var gyro: Sensor? = null
+    private var rotationSensor: Sensor? = null
     private var cameraProvider: ProcessCameraProvider? = null
     private var cameraRunning = false
     private lateinit var root: FrameLayout
+    private lateinit var panel: TextView
+    private lateinit var motionReadout: TextView
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -46,7 +48,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         )
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        gyro = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
 
         root = FrameLayout(this).apply { setBackgroundColor(0xFF05070B.toInt()) }
         previewView = PreviewView(this).apply {
@@ -56,7 +58,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
 
         val header = TextView(this).apply {
-            text = "AMITIC VR 2.0  •  PHONE PROTOTYPE"
+            text = "AMITIC VR 2.0  •  MOTION PROTOTYPE"
             textSize = 15f
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(22, 16, 22, 16)
@@ -79,17 +81,28 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             setMargins(0, 16, 16, 0)
         })
 
-        val panel = TextView(this).apply {
-            text = "FLOATING PANEL\nDrag to move • Pinch with two fingers to resize\nGyroscope: " +
-                if (gyro != null) "available" else "not available"
+        panel = TextView(this).apply {
+            text = "AMITIC FLOATING PANEL\nTilt your phone to move this panel\nDrag to reposition • Pinch to resize"
             textSize = 16f
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(28, 24, 28, 24)
             setBackgroundColor(0xDD172A3A.toInt())
-            elevation = 12f
+            elevation = 18f
         }
         root.addView(panel, FrameLayout.LayoutParams(440, 230).apply { gravity = Gravity.CENTER })
         makePanelDraggableAndScalable(panel)
+
+        motionReadout = TextView(this).apply {
+            text = "MOTION  PITCH 0°  •  ROLL 0°"
+            textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(18, 12, 18, 12)
+            setBackgroundColor(0xAA101820.toInt())
+        }
+        root.addView(motionReadout, FrameLayout.LayoutParams(-2, -2).apply {
+            gravity = Gravity.BOTTOM or Gravity.START
+            setMargins(16, 0, 0, 88)
+        })
 
         val cameraButton = Button(this).apply {
             text = "Stop Camera"
@@ -187,7 +200,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 cameraProvider?.unbindAll()
                 cameraProvider?.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview)
                 cameraRunning = true
-                status.text = "Rear camera: LIVE • Gyro: " + if (gyro != null) "available" else "not available"
+                status.text = "Rear camera: LIVE • Motion sensor: " + if (rotationSensor != null) "READY" else "UNAVAILABLE"
             } catch (error: Exception) {
                 status.text = "Camera error: ${error.localizedMessage ?: "unknown"}"
             }
@@ -202,7 +215,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
-        gyro?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        rotationSensor?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
     }
 
     override fun onPause() {
@@ -211,7 +224,18 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     override fun onSensorChanged(event: SensorEvent) {
-        if (event.sensor.type == Sensor.TYPE_GYROSCOPE) {
+        if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+            val matrix = FloatArray(9)
+            val orientation = FloatArray(3)
+            SensorManager.getRotationMatrixFromVector(matrix, event.values)
+            SensorManager.getOrientation(matrix, orientation)
+            val pitch = Math.toDegrees(orientation[1].toDouble()).toFloat()
+            val roll = Math.toDegrees(orientation[2].toDouble()).toFloat()
+
+            panel.translationX = (-roll * 2.0f).coerceIn(-110f, 110f)
+            panel.translationY = (pitch * 2.0f).coerceIn(-110f, 110f)
+            panel.rotation = (-roll * 0.12f).coerceIn(-8f, 8f)
+            motionReadout.text = "MOTION  PITCH ${pitch.toInt()}°  •  ROLL ${roll.toInt()}°"
             status.text = "Camera: ${if (cameraRunning) "LIVE" else "OFF"} • Motion tracking active"
         }
     }
