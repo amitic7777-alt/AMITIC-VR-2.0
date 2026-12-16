@@ -73,7 +73,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private var tutorialStep = 0
     private val tutorialSteps = listOf(
         "OPEN PALM  — show your open hand to reveal the floating panel",
-        "VICTORY ✌️  — switch to VR split-screen view",
+        "VICTORY ✌️  — enter immersive single-screen VR",
         "THUMB UP 👍  — open Cinema mode",
         "POINT UP ☝️  — open your phone app library",
         "CLOSED FIST ✊  — hide the floating panel",
@@ -177,24 +177,28 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private fun createVrStereoView() {
+        // One continuous full-screen VR scene. No left/right split panels.
         vrContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             visibility = View.GONE
+            setBackgroundColor(0xFF020711.toInt())
         }
-        fun eye() = TextView(this).apply {
-            text = "AMITIC VR\n\nFLOATING SPACE HUD\n\nLook around • Gesture to control"
-            textSize = 19f
+        vrLeftEye = TextView(this).apply {
+            text = "AMITIC VR\n\nIMMERSIVE SPACE\n\nOpen Palm • show interface\nPinch • resize panel\nMove hand • reposition panel\nPoint Up • app library"
+            textSize = 22f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
-            setPadding(18, 18, 18, 18)
-            setBackgroundColor(0xFF071522.toInt())
-            elevation = 24f
+            setPadding(34, 34, 34, 34)
+            setBackgroundColor(0xE6102034.toInt())
+            elevation = 28f
         }
-        vrLeftEye = eye()
-        vrRightEye = eye()
-        vrContainer.addView(vrLeftEye, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(3, 12, 3, 12) })
-        vrContainer.addView(vrRightEye, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(3, 12, 3, 12) })
+        // Kept as an unused compatibility view; it is never attached or displayed.
+        vrRightEye = TextView(this)
+        vrContainer.addView(vrLeftEye, LinearLayout.LayoutParams(
+            (resources.displayMetrics.widthPixels * 0.82f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.58f).toInt()
+        ).apply { gravity = Gravity.CENTER })
         root.addView(vrContainer, FrameLayout.LayoutParams(-1, -1))
     }
 
@@ -554,13 +558,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         gestureReadout.text = "HAND GESTURE: $label"
         if (label == "None") lastGesture = ""
-        if ((currentMode != "HAND" && tutorialStep >= tutorialSteps.size) || label == "None" || label == lastGesture) return
+        if ((currentMode != "HAND" && currentMode != "VR" && tutorialStep >= tutorialSteps.size) || label == "None" || label == lastGesture) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastGestureAt < 1100L) return
         lastGesture = label
         lastGestureAt = now
         if (tutorialStep < tutorialSteps.size) {
-            val expected = when (tutorialStep) { 0 -> "Open_Palm"; 1 -> "Victory"; 2 -> "Thumb_Up"; 3 -> "Pointing_Up"; 4 -> "Closed_Fist"; 5 -> "Pinch"; 7 -> "Thumb_Down"; else -> "" }
+            val expected = when (tutorialStep) { 0 -> "Open_Palm"; 1 -> "Victory"; 2 -> "Thumb_Up"; 3 -> "Pointing_Up"; 4 -> "Closed_Fist"; 5 -> "Pinch"; 8 -> "Thumb_Down"; else -> "" }
             if (label == expected && expected.isNotEmpty()) advanceTutorial()
         }
         when (label) {
@@ -614,9 +618,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         if (currentMode == "MOTION" || currentMode == "AR" || currentMode == "VR") {
             if (currentMode == "VR" && ::vrContainer.isInitialized) {
                 vrLeftEye.translationX = (-roll * 2f - 4f).coerceIn(-120f, 120f)
-                vrRightEye.translationX = (-roll * 2f + 4f).coerceIn(-120f, 120f)
+                vrRightEye.translationX = 0f
                 vrLeftEye.translationY = (pitch * 2f).coerceIn(-120f, 120f)
-                vrRightEye.translationY = (pitch * 2f).coerceIn(-120f, 120f)
+                vrRightEye.translationY = 0f
             }
             panel.translationX = (-roll * 2f).coerceIn(-110f, 110f)
             panel.translationY = (pitch * 2f).coerceIn(-110f, 110f)
