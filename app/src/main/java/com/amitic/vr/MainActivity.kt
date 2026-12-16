@@ -129,7 +129,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
 
-        val header = makeLabel("AMITIC VR 4.0  •  HANDS-FREE SPACE INTERFACE", 15f)
+        val header = makeLabel("AMITIC VR 4.2  •  HANDS-FREE SPACE INTERFACE", 15f)
         root.addView(header, FrameLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.TOP or Gravity.START
             setMargins(14, 12, 0, 0)
@@ -231,7 +231,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         homeOverlay.addView(scenery,FrameLayout.LayoutParams(-1,-1))
         val shell=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(24,16,24,14) }
         val top=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL }
-        top.addView(TextView(this).apply { text="◉  AMITIC VR";textSize=24f;typeface=android.graphics.Typeface.DEFAULT_BOLD;setTextColor(-1);setShadowLayer(12f,0f,2f,0xAA000000.toInt()) },LinearLayout.LayoutParams(0,54,1f))
+        val brand=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL }
+        brand.addView(ImageView(this).apply { setImageResource(R.drawable.amitic_vr_logo);scaleType=ImageView.ScaleType.FIT_CENTER },LinearLayout.LayoutParams(74,52))
+        brand.addView(TextView(this).apply { text="AMITIC VR";textSize=23f;typeface=android.graphics.Typeface.DEFAULT_BOLD;setTextColor(-1);setShadowLayer(12f,0f,2f,0xAA000000.toInt()) },LinearLayout.LayoutParams(-2,-2))
+        top.addView(brand,LinearLayout.LayoutParams(0,54,1f))
         top.addView(TextView(this).apply { text="HOME  •  4.2";textSize=13f;setTextColor(0xFFE5F4FF.toInt());gravity=Gravity.CENTER },LinearLayout.LayoutParams(-2,54))
         shell.addView(top)
         val body=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL }
