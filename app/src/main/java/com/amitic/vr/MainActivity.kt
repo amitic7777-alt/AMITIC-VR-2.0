@@ -601,7 +601,25 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         toolbar.addView(close, LinearLayout.LayoutParams(48, 42))
         shell.addView(toolbar, LinearLayout.LayoutParams(-1, -2))
-        makePanelDraggable(toolbar)
+        var dragRawX = 0f
+        var dragRawY = 0f
+        var dragStartX = 0f
+        var dragStartY = 0f
+        toolbar.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragRawX = event.rawX; dragRawY = event.rawY
+                    dragStartX = inVrBrowser.translationX; dragStartY = inVrBrowser.translationY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    inVrBrowser.translationX = dragStartX + event.rawX - dragRawX
+                    inVrBrowser.translationY = dragStartY + event.rawY - dragRawY
+                    true
+                }
+                else -> true
+            }
+        }
         val addressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
