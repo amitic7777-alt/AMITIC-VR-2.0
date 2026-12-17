@@ -22,7 +22,12 @@ import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.TextViewimport android.webkit.WebViewimport android.webkit.WebViewClientimport android.webkit.WebChromeClientimport android.view.inputmethod.EditorInfo
+import android.app.AlertDialog
+
+
+
+
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
@@ -81,6 +86,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var libraryPanel: LinearLayout
     private lateinit var appGrid: GridLayout
     private lateinit var appSearch: EditText
+    private lateinit var inVrBrowser: FrameLayout
+    private lateinit var browserView: WebView
+    private lateinit var browserAddress: EditText
     private var launchableApps: List<ApplicationInfo> = emptyList()
     private var previousWristX = Float.NaN
     private var previousWristY = Float.NaN
@@ -163,6 +171,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         root.addView(airPointer, FrameLayout.LayoutParams(52, 52))
         createSystemOverlays()
         createAppLibrary()
+        createInVrBrowserWindow()
 
         motionReadout = makeLabel("MOTION  PITCH 0°  •  ROLL 0°", 12f)
         root.addView(motionReadout, FrameLayout.LayoutParams(-2, -2).apply {
@@ -521,18 +530,29 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             visibility = View.GONE
         }
         val titleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        titleRow.addView(makeLabel("PHONE APP LIBRARY", 18f), LinearLayout.LayoutParams(0, -2, 1f))
+        titleRow.addView(makeLabel("AMITIC VR APP SPACE", 18f), LinearLayout.LayoutParams(0, -2, 1f))
         titleRow.addView(Button(this).apply {
             text = "CLOSE  ✕"; isAllCaps = false
             setOnClickListener { closeAppLibrary() }
         }, LinearLayout.LayoutParams(-2, 48))
         libraryPanel.addView(titleRow)
         appSearch = EditText(this).apply {
-            hint = "Search apps on this phone…"; setSingleLine(true); textSize = 15f
+            hint = "Search installed apps…"; setSingleLine(true); textSize = 15f
             setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFFB7C5D4.toInt())
             setPadding(14, 6, 14, 6); background = glassDrawable(0xAA263647.toInt(), 16f, 0x66FFFFFF)
         }
         libraryPanel.addView(appSearch, LinearLayout.LayoutParams(-1, 52).apply { topMargin = 10; bottomMargin = 8 })
+        val webShortcuts = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        listOf("YouTube" to "https://m.youtube.com", "Google" to "https://www.google.com", "WhatsApp" to "https://web.whatsapp.com").forEach { (name, url) ->
+            webShortcuts.addView(Button(this).apply {
+                text = name; isAllCaps = false; textSize = 11f
+                setOnClickListener { openInVrBrowser(url) }
+            }, LinearLayout.LayoutParams(0, 44, 1f).apply { setMargins(3, 2, 3, 8) })
+        }
+        libraryPanel.addView(webShortcuts)
         val scroll = ScrollView(this)
         appGrid = GridLayout(this).apply { columnCount = 4; useDefaultMargins = true }
         scroll.addView(appGrid)
@@ -547,6 +567,101 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             override fun afterTextChanged(s: Editable?) = Unit
         })
         loadPhoneApps()
+    }
+
+
+    // A genuine in-app web window: web content stays inside the live AMITIC camera scene.
+    // Android does not allow arbitrary installed native apps to be embedded as child views.
+    private fun createInVrBrowserWindow() {
+        inVrBrowser = FrameLayout(this).apply {
+            visibility = View.GONE
+            elevation = 80f
+            background = glassDrawable(0xF20A1422.toInt(), 22f, 0xAA75DFFF.toInt())
+        }
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(8, 8, 8, 8)
+        }
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = glassDrawable(0xFF13283B.toInt(), 14f, 0x6675DFFF.toInt())
+            setPadding(6, 4, 6, 4)
+        }
+        val dragTitle = TextView(this).apply {
+            text = "  AMITIC VR • MINI APP"
+            textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(4, 8, 4, 8)
+        }
+        toolbar.addView(dragTitle, LinearLayout.LayoutParams(0, -2, 1f))
+        val close = Button(this).apply {
+            text = "✕"; isAllCaps = false
+            setOnClickListener { inVrBrowser.visibility = View.GONE }
+        }
+        toolbar.addView(close, LinearLayout.LayoutParams(48, 42))
+        shell.addView(toolbar, LinearLayout.LayoutParams(-1, -2))
+        makePanelDraggable(toolbar)
+        val addressRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 6, 0, 6)
+        }
+        browserAddress = EditText(this).apply {
+            hint = "Enter website or app web URL"
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_GO
+            textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFFB7C5D4.toInt())
+            setPadding(12, 4, 12, 4)
+            background = glassDrawable(0xFF20364A.toInt(), 12f, 0x6675DFFF.toInt())
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_GO) { loadBrowserAddress(); true } else false
+            }
+        }
+        addressRow.addView(browserAddress, LinearLayout.LayoutParams(0, 46, 1f))
+        addressRow.addView(Button(this).apply {
+            text = "GO"; isAllCaps = false
+            setOnClickListener { loadBrowserAddress() }
+        }, LinearLayout.LayoutParams(62, 46))
+        shell.addView(addressRow)
+        browserView = WebView(this).apply {
+            setBackgroundColor(0xFF101820.toInt())
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            webViewClient = WebViewClient()
+            webChromeClient = WebChromeClient()
+        }
+        shell.addView(browserView, LinearLayout.LayoutParams(-1, 0, 1f))
+        inVrBrowser.addView(shell, FrameLayout.LayoutParams(-1, -1))
+        root.addView(inVrBrowser, FrameLayout.LayoutParams(
+            (resources.displayMetrics.widthPixels * 0.78f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.72f).toInt(),
+            Gravity.CENTER
+        ))
+    }
+
+    private fun loadBrowserAddress() {
+        var address = browserAddress.text?.toString()?.trim().orEmpty()
+        if (address.isBlank()) return
+        if (!address.contains("://")) {
+            address = if (address.contains(".") && !address.contains(" ")) "https://$address"
+                else "https://www.google.com/search?q=" + android.net.Uri.encode(address)
+        }
+        browserAddress.setText(address)
+        browserView.loadUrl(address)
+    }
+
+    private fun openInVrBrowser(url: String) {
+        closeAppLibrary()
+        inVrBrowser.visibility = View.VISIBLE
+        inVrBrowser.bringToFront()
+        browserAddress.setText(url)
+        browserView.loadUrl(url)
+        status.text = "IN-VR MINI WINDOW • " + url
     }
 
     private fun loadPhoneApps() {
@@ -566,33 +681,14 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 setPadding(6, 10, 6, 10); background = glassDrawable(0x99203347.toInt(), 18f, 0x66FFFFFF)
                 isClickable = true; isFocusable = true
                 setOnClickListener {
-                    val launch = packageManager.getLaunchIntentForPackage(info.packageName)
-                    if (launch != null) {
-                        closeAppLibrary()
-                        try {
-                            // Ask Android/Samsung One UI to open the selected app in a resizable
-                            // freeform pop-up window, keeping AMITIC VR visible behind it.
-                            val metrics = resources.displayMetrics
-                            val width = metrics.widthPixels.coerceAtLeast(1)
-                            val height = metrics.heightPixels.coerceAtLeast(1)
-                            val bounds = Rect(
-                                (width * 0.12f).toInt(),
-                                (height * 0.12f).toInt(),
-                                (width * 0.88f).toInt(),
-                                (height * 0.88f).toInt()
-                            )
-                            val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
-                            startActivity(launch, options.toBundle())
-                            feedback("FLOATING WINDOW REQUESTED")
-                        } catch (_: Exception) {
-                            try {
-                                startActivity(launch)
-                                feedback("APP OPENED • POP-UP NOT AVAILABLE")
-                            } catch (_: Exception) {
-                                status.text = "Could not open " + packageManager.getApplicationLabel(info)
-                            }
-                        }
-                    }
+                    val appName = packageManager.getApplicationLabel(info).toString()
+                    AlertDialog.Builder(this)
+                        .setTitle(appName)
+                        .setMessage("Native Android apps cannot be placed inside another app's camera view by Android. You can search for its web version and open that inside an AMITIC VR mini-window.")
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton("OPEN WEB IN VR") { _, _ ->
+                            openInVrBrowser("https://www.google.com/search?q=" + android.net.Uri.encode("$appName web app"))
+                        }.show()
                 }
             }
             item.addView(ImageView(this).apply {
