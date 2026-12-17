@@ -10,8 +10,8 @@ android {
         applicationId = "com.amitic.vr"
         minSdk = 26
         targetSdk = 35
-        versionCode = 45
-        versionName = "4.5"
+        versionCode = 46
+        versionName = "4.6"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
