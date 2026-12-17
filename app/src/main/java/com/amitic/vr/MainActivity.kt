@@ -88,15 +88,15 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var tutorialCard: TextView
     private var tutorialStep = 0
     private val tutorialSteps = listOf(
-        "✋ OPEN PALM — show one open hand to show the quick panel",
-        "👌 PINCH — touch thumb + index finger together once to select",
-        "👌 HOLD PINCH — keep fingers together and move hand to drag",
-        "✌️ VICTORY — show two fingers to enter immersive view",
-        "☝️ POINT UP — point your index finger to open Apps",
-        "✊ FIST — close the floating panel",
-        "👍 THUMB UP — switch to Cinema mode",
-        "👎 THUMB DOWN — cancel and return to Hand mode",
-        "↔️ TWO HANDS — move both hands apart / together to zoom"
+        "✋ OPEN PALM — open your hand to show the status panel",
+        "👌 PINCH ONCE — touch thumb + index finger briefly to select",
+        "👌 PINCH + MOVE — hold thumb + index together and move to drag",
+        "✊ FIST — close the current floating panel",
+        "☝️ POINT UP — point one index finger to open your apps",
+        "✌️ VICTORY — switch to immersive view",
+        "👍 THUMB UP — open Cinema mode",
+        "👎 THUMB DOWN — cancel and return to Home",
+        "↔️ TWO HANDS — spread hands to zoom in; bring them closer to zoom out"
     )
     private lateinit var vrContainer: LinearLayout
     private lateinit var vrLeftEye: TextView
@@ -127,7 +127,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
 
-        val header = makeLabel("AMITIC VR 4.2  •  HANDS-FREE SPACE INTERFACE", 15f)
+        val header = makeLabel("AMITIC VR 4.4  •  YOUR PERSONAL SPACE", 15f)
         root.addView(header, FrameLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.TOP or Gravity.START
             setMargins(14, 12, 0, 0)
@@ -400,7 +400,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             background = glassDrawable(0xE00D1B29.toInt(), 24f, 0x99FFFFFF.toInt())
             elevation = 40f
         }
-        root.addView(tutorialCard, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.68f).toInt(), -2, Gravity.CENTER))
+        root.addView(tutorialCard, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.88f).toInt(), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            setMargins(12, 0, 12, 108)
+        })
         tutorialCard.setOnClickListener { advanceTutorial() }
         tutorialCard.setOnLongClickListener { tutorialCard.visibility = View.GONE; true }
         showTutorialStep()
@@ -457,7 +459,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         lastGesture = ""
         controlsBar.visibility = if (mode == "HAND" || mode == "VR") View.GONE else View.VISIBLE
         vrContainer.visibility = if (mode == "VR") View.VISIBLE else View.GONE
-        panel.visibility = if (mode == "VR") View.GONE else View.VISIBLE
+        panel.visibility = if (mode == "VR" || mode == "HAND") View.GONE else View.VISIBLE
+        if (::motionReadout.isInitialized) motionReadout.visibility = if (mode == "HAND") View.GONE else View.VISIBLE
+        if (::gestureReadout.isInitialized) gestureReadout.visibility = if (mode == "HAND") View.GONE else View.VISIBLE
+        if (::status.isInitialized) status.visibility = if (mode == "HAND") View.GONE else View.VISIBLE
         previousWristX = Float.NaN
         previousWristY = Float.NaN
         when (mode) {
