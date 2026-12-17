@@ -1,9 +1,7 @@
 package com.amitic.vr
 
 import android.Manifest
-import android.app.ActivityOptions
 import android.content.Intent
-import android.graphics.Rect
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.Sensor
@@ -90,15 +88,15 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var tutorialCard: TextView
     private var tutorialStep = 0
     private val tutorialSteps = listOf(
-        "OPEN PALM  — show your open hand to reveal the floating panel",
-        "VICTORY ✌️  — enter immersive single-screen VR",
-        "THUMB UP 👍  — open Cinema mode",
-        "POINT UP ☝️  — open your phone app library",
-        "CLOSED FIST ✊  — hide the floating panel",
-        "PINCH  — resize the floating panel",
-        "AIR SWIPE RIGHT  — open app library",
-        "AIR SWIPE LEFT  — close app library",
-        "THUMB DOWN 👎  — return to hands-free control mode"
+        "✋ OPEN PALM — show one open hand to show the quick panel",
+        "👌 PINCH — touch thumb + index finger together once to select",
+        "👌 HOLD PINCH — keep fingers together and move hand to drag",
+        "✌️ VICTORY — show two fingers to enter immersive view",
+        "☝️ POINT UP — point your index finger to open Apps",
+        "✊ FIST — close the floating panel",
+        "👍 THUMB UP — switch to Cinema mode",
+        "👎 THUMB DOWN — cancel and return to Hand mode",
+        "↔️ TWO HANDS — move both hands apart / together to zoom"
     )
     private lateinit var vrContainer: LinearLayout
     private lateinit var vrLeftEye: TextView
@@ -201,7 +199,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
         setContentView(root)
         createVrStereoView()
-        tutorialStep = tutorialSteps.size
+        tutorialStep = 0
         createTutorialOverlay()
         createHomeExperience()
         setMode("HAND")
@@ -393,14 +391,16 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private fun createTutorialOverlay() {
         tutorialCard = TextView(this).apply {
-            textSize = 18f
+            textSize = 17f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(30, 26, 30, 26)
             background = glassDrawable(0xE00D1B29.toInt(), 24f, 0x99FFFFFF.toInt())
             elevation = 40f
         }
-        root.addView(tutorialCard, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.72f).toInt(), -2, Gravity.CENTER))
+        root.addView(tutorialCard, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.68f).toInt(), -2, Gravity.CENTER))
+        tutorialCard.setOnClickListener { advanceTutorial() }
+        tutorialCard.setOnLongClickListener { tutorialCard.visibility = View.GONE; true }
         showTutorialStep()
     }
 
@@ -408,7 +408,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         if (!::tutorialCard.isInitialized) return
         tutorialCard.visibility = if (tutorialStep < tutorialSteps.size) View.VISIBLE else View.GONE
         if (tutorialStep < tutorialSteps.size) {
-            tutorialCard.text = "TRY GESTURES\n\n${tutorialStep + 1} / ${tutorialSteps.size}\n${tutorialSteps[tutorialStep]}\n\nNo screen touch needed"
+            tutorialCard.text = "GESTURE GUIDE  ${tutorialStep + 1}/${tutorialSteps.size}\n\n${tutorialSteps[tutorialStep]}\n\nTAP CARD: NEXT TIP   •   HOLD: HIDE"
         } else {
             status.text = "GESTURE TOUR COMPLETE • HANDS-FREE CONTROL READY"
             tutorialCard.visibility = View.GONE
@@ -493,7 +493,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 panelVisible = true
                 previewView.visibility = View.VISIBLE
                 panel.visibility = View.VISIBLE
-                panel.text = "HAND CONTROL ACTIVE\nAir gestures control AMITIC VR"
+                panel.text = "HAND CONTROL\n✋ Open palm = show panel  •  👌 Pinch = select\n👌 Hold pinch + move = drag  •  ✊ Fist = hide"
                 status.text = "MODE: FRONT CAMERA HAND TRACKING"
             }
         }
@@ -561,17 +561,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     if (launch != null) {
                         closeAppLibrary()
                         try {
-                            // Request a separate freeform window where the Android
-                            // device/desktop shell supports launch bounds (e.g. DeX).
-                            val width = (resources.displayMetrics.widthPixels / 2).coerceAtLeast(1)
-                            val height = (resources.displayMetrics.heightPixels / 2).coerceAtLeast(1)
-                            val slot = index % 4
-                            val left = (slot % 2) * width
-                            val top = (slot / 2) * height
-                            val bounds = Rect(left, top, left + width, top + height)
-                            launch.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-                            val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
-                            startActivity(launch, options.toBundle())
+                            // Launch normally. Never request Android split-screen / adjacent window.
+                            startActivity(launch)
                         } catch (_: Exception) {
                             try { startActivity(launch) } catch (_: Exception) {
                                 status.text = "Could not open " + packageManager.getApplicationLabel(info)
@@ -762,7 +753,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val y = (primary[8].y() * root.height).coerceIn(0f, root.height.toFloat())
         updatePointer(x, y)
         updateTwoHandControls(hands)
-        gestureReadout.text = "HAND: " + (if (pinching) "PINCH" else label.uppercase()) + " • " + hands.size + " HAND(S)"
+        gestureReadout.text = (if (pinching) "PINCH: thumb + index together" else "GESTURE: " + label.replace('_', ' ')) + "  •  " + hands.size + " HAND(S)"
         if (pinching && !pinchActive) {
             pinchActive = true; pinchStartedAt = now; pinchDownX = x; pinchDownY = y; pinchHoldTriggered = false
             pinchTapCount = if (now - lastPinchAt < 420L) 2 else 1
