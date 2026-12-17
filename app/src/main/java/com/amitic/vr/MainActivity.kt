@@ -2,6 +2,8 @@ package com.amitic.vr
 
 import android.Manifest
 import android.content.Intent
+import android.app.ActivityOptions
+import android.graphics.Rect
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.Sensor
@@ -568,10 +570,25 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     if (launch != null) {
                         closeAppLibrary()
                         try {
-                            // Launch normally. Never request Android split-screen / adjacent window.
-                            startActivity(launch)
+                            // Ask Android/Samsung One UI to open the selected app in a resizable
+                            // freeform pop-up window, keeping AMITIC VR visible behind it.
+                            val metrics = resources.displayMetrics
+                            val width = metrics.widthPixels.coerceAtLeast(1)
+                            val height = metrics.heightPixels.coerceAtLeast(1)
+                            val bounds = Rect(
+                                (width * 0.12f).toInt(),
+                                (height * 0.12f).toInt(),
+                                (width * 0.88f).toInt(),
+                                (height * 0.88f).toInt()
+                            )
+                            val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
+                            startActivity(launch, options.toBundle())
+                            feedback("FLOATING WINDOW REQUESTED")
                         } catch (_: Exception) {
-                            try { startActivity(launch) } catch (_: Exception) {
+                            try {
+                                startActivity(launch)
+                                feedback("APP OPENED • POP-UP NOT AVAILABLE")
+                            } catch (_: Exception) {
                                 status.text = "Could not open " + packageManager.getApplicationLabel(info)
                             }
                         }
