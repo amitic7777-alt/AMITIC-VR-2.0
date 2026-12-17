@@ -202,6 +202,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         tutorialStep = 0
         createTutorialOverlay()
         createHomeExperience()
+        tutorialCard.bringToFront()
+        airPointer.bringToFront()
         setMode("HAND")
         requestCamera()
     }
