@@ -47,9 +47,6 @@ import com.google.mediapipe.tasks.vision.gesturerecognizer.GestureRecognizer
 import com.google.mediapipe.tasks.vision.gesturerecognizer.GestureRecognizerResult
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import android.text.Editable
-import android.text.TextWatcher
-import android.content.pm.ApplicationInfo
 import kotlin.math.sqrt
 
 class MainActivity : AppCompatActivity(), SensorEventListener {
@@ -140,7 +137,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
 
-        val header = makeLabel("AMITIC VR 4.4  •  YOUR PERSONAL SPACE", 15f)
+        val header = makeLabel("AMITIC VR 4.7  •  YOUR PERSONAL SPACE", 15f)
         root.addView(header, FrameLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.TOP or Gravity.START
             setMargins(14, 12, 0, 0)
@@ -647,6 +644,39 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             setOnClickListener { loadBrowserAddress() }
         }, LinearLayout.LayoutParams(62, 46))
         shell.addView(addressRow)
+        val shortcuts = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 2, 0, 5)
+        }
+        listOf(
+            "YouTube" to "https://m.youtube.com",
+            "Google" to "https://www.google.com",
+            "Gmail" to "https://mail.google.com",
+            "Drive" to "https://drive.google.com",
+            "WhatsApp" to "https://web.whatsapp.com",
+            "ChatGPT" to "https://chatgpt.com",
+            "Spotify" to "https://open.spotify.com",
+            "Discord" to "https://discord.com/app",
+            "Telegram" to "https://web.telegram.org",
+            "Canva" to "https://www.canva.com",
+            "Notion" to "https://www.notion.so",
+            "Reddit" to "https://www.reddit.com"
+        ).forEach { (name, url) ->
+            shortcuts.addView(Button(this).apply {
+                text = name
+                textSize = 10f
+                isAllCaps = false
+                minWidth = 0
+                setPadding(8, 0, 8, 0)
+                setOnClickListener { openInVrBrowser(url) }
+            }, LinearLayout.LayoutParams(-2, 38).apply { rightMargin = 4 })
+        }
+        val shortcutScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(shortcuts)
+        }
+        shell.addView(shortcutScroll, LinearLayout.LayoutParams(-1, 42))
         browserView = WebView(this).apply {
             setBackgroundColor(0xFF101820.toInt())
             settings.javaScriptEnabled = true
@@ -703,13 +733,18 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 isClickable = true; isFocusable = true
                 setOnClickListener {
                     val appName = packageManager.getApplicationLabel(info).toString()
-                    AlertDialog.Builder(this)
-                        .setTitle(appName)
-                        .setMessage("Native Android apps cannot be placed inside another app's camera view by Android. You can search for its web version and open that inside an AMITIC VR mini-window.")
-                        .setNegativeButton("CANCEL", null)
-                        .setPositiveButton("OPEN WEB IN VR") { _, _ ->
-                            openInVrBrowser("https://www.google.com/search?q=" + android.net.Uri.encode("$appName web app"))
-                        }.show()
+                    val supportedUrl = supportedWebAppUrl(appName)
+                    if (supportedUrl != null) {
+                        openInVrBrowser(supportedUrl)
+                    } else {
+                        AlertDialog.Builder(this)
+                            .setTitle(appName)
+                            .setMessage("This app does not expose a supported in-VR web version yet. Native Android app screens cannot be embedded by a regular Android app. You can search for its official web version.")
+                            .setNegativeButton("CANCEL", null)
+                            .setPositiveButton("SEARCH WEB VERSION") { _, _ ->
+                                openInVrBrowser("https://www.google.com/search?q=" + android.net.Uri.encode("$appName official web app"))
+                            }.show()
+                    }
                 }
             }
             item.addView(ImageView(this).apply {
@@ -730,6 +765,33 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         if (filtered.isEmpty()) appGrid.addView(TextView(this).apply {
             text = "No matching apps found"; textSize = 15f; setTextColor(0xFFFFFFFF.toInt()); setPadding(18, 24, 18, 24)
         })
+    }
+
+
+    private fun supportedWebAppUrl(appName: String): String? {
+        val name = appName.lowercase()
+        return when {
+            "youtube" in name -> "https://m.youtube.com"
+            "chrome" in name || "google" in name -> "https://www.google.com"
+            "gmail" in name -> "https://mail.google.com"
+            "drive" in name -> "https://drive.google.com"
+            "whatsapp" in name -> "https://web.whatsapp.com"
+            "spotify" in name -> "https://open.spotify.com"
+            "discord" in name -> "https://discord.com/app"
+            "telegram" in name -> "https://web.telegram.org"
+            "chatgpt" in name || "openai" in name -> "https://chatgpt.com"
+            "canva" in name -> "https://www.canva.com"
+            "notion" in name -> "https://www.notion.so"
+            "reddit" in name -> "https://www.reddit.com"
+            "facebook" in name -> "https://www.facebook.com"
+            "instagram" in name -> "https://www.instagram.com"
+            "x " in name || name == "x" || "twitter" in name -> "https://x.com"
+            "netflix" in name -> "https://www.netflix.com"
+            "amazon" in name -> "https://www.amazon.in"
+            "linkedin" in name -> "https://www.linkedin.com"
+            "outlook" in name -> "https://outlook.live.com"
+            else -> null
+        }
     }
 
     private fun openAppLibrary() {
@@ -973,7 +1035,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val a = hands[0][8]; val b = hands[1][8]; val dx = a.x() - b.x(); val dy = a.y() - b.y()
         val distance = sqrt(dx * dx + dy * dy); val angle = kotlin.math.atan2(dy, dx)
         if (previousTwoHandDistance > 0f) {
-            val ratio = (distance / previousTwoHandDistance).coerceIn(0.92f, 1.08f); val v = if (currentMode == "VR") vrLeftEye else panel
+            val ratio = (distance / previousTwoHandDistance).coerceIn(0.92f, 1.08f); val v: View = if (::inVrBrowser.isInitialized && inVrBrowser.visibility == View.VISIBLE) inVrBrowser else if (currentMode == "VR") vrLeftEye else panel
             v.scaleX = (v.scaleX * ratio).coerceIn(0.55f, 2f); v.scaleY = (v.scaleY * ratio).coerceIn(0.55f, 2f)
             var da = angle - previousTwoHandAngle; while (da > Math.PI.toFloat()) da -= 2 * Math.PI.toFloat(); while (da < -Math.PI.toFloat()) da += 2 * Math.PI.toFloat()
             v.rotation = (v.rotation + Math.toDegrees(da.toDouble()).toFloat()).coerceIn(-180f, 180f)
