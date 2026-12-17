@@ -8,12 +8,13 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="true" />
     <uses-feature android:name="android.hardware.sensor.gyroscope" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
         android:resizeableActivity="true"
         android:icon="@drawable/amitic_vr_logo_real"
         android:allowBackup="false"
-        android:label="AMITIC VR 4.5"
+        android:label="AMITIC VR 4.6"
         android:theme="@style/AppTheme"
         android:supportsRtl="true">
         <activity
