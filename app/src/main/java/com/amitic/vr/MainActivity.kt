@@ -137,7 +137,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
 
-        val header = makeLabel("AMITIC VR 4.7  •  YOUR PERSONAL SPACE", 15f)
+        val header = makeLabel("AMITIC AR 4.8  •  YOUR PERSONAL SPACE", 15f)
         root.addView(header, FrameLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.TOP or Gravity.START
             setMargins(14, 12, 0, 0)
