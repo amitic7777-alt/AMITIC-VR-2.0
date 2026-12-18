@@ -14,7 +14,7 @@
         android:resizeableActivity="true"
         android:icon="@drawable/amitic_vr_logo_real"
         android:allowBackup="false"
-        android:label="AMITIC VR 4.6"
+        android:label="AMITIC AR 4.8"
         android:theme="@style/AppTheme"
         android:supportsRtl="true">
         <activity
