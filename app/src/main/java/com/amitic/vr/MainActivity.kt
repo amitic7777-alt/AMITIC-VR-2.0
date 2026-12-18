@@ -94,19 +94,20 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private var previousWristY = Float.NaN
     private var previousWristAt = 0L
     private var lastAirSwipeAt = 0L
+    private var pinchDistanceThreshold = 0.055f
+    private var swipeDistanceThreshold = 0.22f
     private lateinit var controlsBar: LinearLayout
     private lateinit var tutorialCard: TextView
     private var tutorialStep = 0
     private val tutorialSteps = listOf(
-        "✋ OPEN PALM — open your hand to show the status panel",
-        "👌 PINCH ONCE — touch thumb + index finger briefly to select",
-        "👌 PINCH + MOVE — hold thumb + index together and move to drag",
-        "✊ FIST — close the current floating panel",
-        "☝️ POINT UP — point one index finger to open your apps",
-        "✌️ VICTORY — switch to immersive view",
-        "👍 THUMB UP — open Cinema mode",
-        "👎 THUMB DOWN — cancel and return to Home",
-        "↔️ TWO HANDS — spread hands to zoom in; bring them closer to zoom out"
+        "☝️ INDEX POINT — move one index finger to steer the air cursor",
+        "👌 QUICK PINCH — tap thumb + index briefly to select",
+        "🤏 PINCH HOLD — keep the pinch closed and move to grab and drag",
+        "↔️ AIR SWIPE — sweep your wrist left/right to navigate browser pages",
+        "⬆️ SWIPE UP — open the app library; swipe down to dismiss it",
+        "🖐️ OPEN PALM — show the status HUD",
+        "✊ CLOSED FIST — hide the active floating panel",
+        "🎯 RECENTER — hold a steady pinch for 2 seconds to recenter"
     )
     private lateinit var vrContainer: LinearLayout
     private lateinit var vrLeftEye: TextView
@@ -450,7 +451,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             val options = GestureRecognizer.GestureRecognizerOptions.builder()
                 .setBaseOptions(BaseOptions.builder().setModelAssetPath("gesture_recognizer.task").build())
                 .setRunningMode(RunningMode.LIVE_STREAM)
-                .setNumHands(2)
+                .setNumHands(1)
                 .setResultListener { result: GestureRecognizerResult, _ ->
                     runOnUiThread { handleGestureResult(result) }
                 }
@@ -834,10 +835,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         previousWristAt = now
         if (now - lastAirSwipeAt < 850L) return null
         val swipe = when {
-            dx > 0.22f && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f -> "RIGHT"
-            dx < -0.22f && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f -> "LEFT"
-            dy < -0.22f && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.25f -> "UP"
-            dy > 0.22f && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.25f -> "DOWN"
+            dx > swipeDistanceThreshold && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f -> "RIGHT"
+            dx < -swipeDistanceThreshold && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f -> "LEFT"
+            dy < -swipeDistanceThreshold && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.25f -> "UP"
+            dy > swipeDistanceThreshold && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.25f -> "DOWN"
             else -> null
         }
         if (swipe != null) lastAirSwipeAt = now
@@ -958,11 +959,11 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val label = result.gestures().firstOrNull()?.firstOrNull()?.categoryName() ?: "None"
         val dx = primary[4].x() - primary[8].x()
         val dy = primary[4].y() - primary[8].y()
-        val pinching = sqrt(dx * dx + dy * dy) < 0.055f
+        val pinching = sqrt(dx * dx + dy * dy) < pinchDistanceThreshold
         val x = ((1f - primary[8].x()) * root.width).coerceIn(0f, root.width.toFloat())
         val y = (primary[8].y() * root.height).coerceIn(0f, root.height.toFloat())
         updatePointer(x, y)
-        updateTwoHandControls(hands)
+        // One-hand mode: no second hand is required.
         gestureReadout.text = (if (pinching) "PINCH: thumb + index together" else "GESTURE: " + label.replace('_', ' ')) + "  •  " + hands.size + " HAND(S)"
         if (pinching && !pinchActive) {
             pinchActive = true; pinchStartedAt = now; pinchDownX = x; pinchDownY = y; pinchHoldTriggered = false
@@ -985,8 +986,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         val swipe = detectAirSwipe(primary)
         if (swipe != null && !pinchActive) {
-            feedback("SWIPE " + swipe)
-            if (swipe == "RIGHT" || swipe == "DOWN") openAppLibrary() else closeAppLibrary()
+            when (swipe) {
+                "UP" -> { openAppLibrary(); feedback("AIR SWIPE UP • APP LIBRARY") }
+                "DOWN" -> { closeAppLibrary(); feedback("AIR SWIPE DOWN • CLOSE LIBRARY") }
+                "LEFT" -> { if (browserView.canGoBack()) browserView.goBack(); feedback("AIR SWIPE LEFT • BACK") }
+                "RIGHT" -> { if (browserView.canGoForward()) browserView.goForward(); feedback("AIR SWIPE RIGHT • FORWARD") }
+            }
         }
         if (!pinchActive) when (label) {
             "Open_Palm" -> { panelVisible = true; panel.visibility = View.VISIBLE; if (currentMode == "VR") vrLeftEye.visibility = View.VISIBLE; togglePalmHud(); feedback("OPEN PALM • STATUS HUD") }
@@ -1002,13 +1007,51 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private fun createSystemOverlays() {
         systemMenu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 16, 20, 16); background = glassDrawable(0xF00C1724.toInt(), 26f, 0xAAFFFFFF.toInt()); elevation = 70f; visibility = View.GONE }
         systemMenu.addView(makeLabel("AMITIC UNIVERSAL MENU", 18f))
-        val actions = listOf("HOME", "APPS", "CINEMA", "RECENTER", "CLOSE")
-        actions.forEach { action -> systemMenu.addView(Button(this).apply { text = action; isAllCaps = false; setOnClickListener { when (action) { "HOME" -> setMode("HAND"); "APPS" -> openAppLibrary(); "CINEMA" -> setMode("CINEMA"); "RECENTER" -> recenterWorkspace() }; closeSystemMenu() } }, LinearLayout.LayoutParams(-1, 48)) }
+        val actions = listOf("HOME", "APPS", "GESTURE LAB", "CINEMA", "RECENTER", "CLOSE")
+        actions.forEach { action -> systemMenu.addView(Button(this).apply { text = action; isAllCaps = false; setOnClickListener { when (action) { "HOME" -> setMode("HAND"); "APPS" -> openAppLibrary(); "CINEMA" -> setMode("CINEMA"); "RECENTER" -> recenterWorkspace(); "GESTURE LAB" -> openGestureLab() }; closeSystemMenu() } }, LinearLayout.LayoutParams(-1, 48)) }
         root.addView(systemMenu, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.46f).toInt(), -2, Gravity.CENTER))
         palmHud = makeLabel("AMITIC STATUS", 14f).apply { visibility = View.GONE; elevation = 80f }
         root.addView(palmHud, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, 58, 18, 0) })
     }
 
+    private fun openGestureLab() {
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(22, 12, 22, 4) }
+        content.addView(TextView(this).apply {
+            text = "ONE-HAND AIR CONTROL"; textSize = 18f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(0xFF10283A.toInt())
+        })
+        content.addView(TextView(this).apply {
+            text = "Index point: cursor • Quick pinch: select • Pinch hold: drag\nSwipe up/down: apps • Swipe left/right: browser back/forward\nOpen palm: status HUD • Fist: hide active panel"
+            textSize = 14f; setTextColor(0xFF263B4A.toInt()); setPadding(0, 10, 0, 14)
+        })
+        val pinchLabel = TextView(this).apply { text = "Pinch sensitivity"; setTextColor(0xFF10283A.toInt()) }
+        content.addView(pinchLabel)
+        val pinchSeek = android.widget.SeekBar(this).apply { max = 80; progress = 30 }
+        pinchSeek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                pinchDistanceThreshold = 0.025f + progress / 1000f
+                pinchLabel.text = "Pinch sensitivity adjusted"
+            }
+            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) = Unit
+        })
+        content.addView(pinchSeek)
+        val swipeLabel = TextView(this).apply { text = "Swipe distance"; setTextColor(0xFF10283A.toInt()) }
+        content.addView(swipeLabel)
+        val swipeSeek = android.widget.SeekBar(this).apply { max = 30; progress = 10 }
+        swipeSeek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                swipeDistanceThreshold = 0.12f + progress / 100f
+                swipeLabel.text = "Swipe distance adjusted"
+            }
+            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) = Unit
+        })
+        content.addView(swipeSeek)
+        AlertDialog.Builder(this@MainActivity).setTitle("AMITIC • GESTURE LAB").setView(content)
+            .setPositiveButton("SAVE SETTINGS", null).setNeutralButton("RECENTER") { _, _ -> recenterWorkspace() }
+            .setNegativeButton("CLOSE", null).show()
+    }
     private fun togglePalmHud() {
         val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = battery?.getIntExtra("level", -1) ?: -1; val scale = battery?.getIntExtra("scale", -1) ?: -1
