@@ -651,14 +651,21 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         listOf(
             "YouTube" to "https://m.youtube.com",
-            "Google" to "https://www.google.com",
+            "Instagram" to "https://www.instagram.com",
+            "WhatsApp" to "https://web.whatsapp.com",
+            "Telegram" to "https://web.telegram.org",
+            "Chrome / Search" to "https://www.google.com",
             "Gmail" to "https://mail.google.com",
             "Drive" to "https://drive.google.com",
-            "WhatsApp" to "https://web.whatsapp.com",
             "ChatGPT" to "https://chatgpt.com",
             "Spotify" to "https://open.spotify.com",
             "Discord" to "https://discord.com/app",
-            "Telegram" to "https://web.telegram.org",
+            "Facebook" to "https://www.facebook.com",
+            "X" to "https://x.com",
+            "Netflix" to "https://www.netflix.com",
+            "Amazon" to "https://www.amazon.in",
+            "LinkedIn" to "https://www.linkedin.com",
+            "Outlook" to "https://outlook.live.com",
             "Canva" to "https://www.canva.com",
             "Notion" to "https://www.notion.so",
             "Reddit" to "https://www.reddit.com"
@@ -737,7 +744,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     if (supportedUrl != null) {
                         openInVrBrowser(supportedUrl)
                     } else {
-                        AlertDialog.Builder(this)
+                        AlertDialog.Builder(this@MainActivity)
                             .setTitle(appName)
                             .setMessage("This app does not expose a supported in-VR web version yet. Native Android app screens cannot be embedded by a regular Android app. You can search for its official web version.")
                             .setNegativeButton("CANCEL", null)
