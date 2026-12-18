@@ -369,7 +369,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         airPointer.bringToFront()
     }
 
-    private fun glassDrawable(color: Int, radius: Float = 20f, stroke: Int = 0x99FFFFFF): android.graphics.drawable.GradientDrawable {
+    private fun glassDrawable(color: Int, radius: Float = 20f, stroke: Int = -1711276033): android.graphics.drawable.GradientDrawable {
         // Liquid-glass look: translucent layered tint, diagonal sheen and a bright hairline rim.
         val a = android.graphics.Color.alpha(color)
         val r = android.graphics.Color.red(color)
