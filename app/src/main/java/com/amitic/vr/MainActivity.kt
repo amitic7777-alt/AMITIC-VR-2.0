@@ -237,11 +237,11 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }, LinearLayout.LayoutParams(56, 48))
         val titleStack = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         titleStack.addView(TextView(this).apply {
-            text = "AMITIC VR"; textSize = 20f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            text = "AMITIC AR"; textSize = 20f; typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(0xFFFFFFFF.toInt()); letterSpacing = 0.04f
         })
         titleStack.addView(TextView(this).apply {
-            text = "YOUR PERSONAL SPACE"; textSize = 9f; setTextColor(0xFFB9D0E2.toInt()); letterSpacing = 0.14f
+            text = "LIQUID GLASS • SPATIAL WORKSPACE"; textSize = 9f; setTextColor(0xFFB9D0E2.toInt()); letterSpacing = 0.14f
         })
         brand.addView(titleStack, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = 7 })
         top.addView(brand, LinearLayout.LayoutParams(0, 50, 1f))
@@ -280,12 +280,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         content.addView(TextView(this).apply {
-            text = "Welcome to your space"; textSize = 23f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            text = "Your space. Your apps. Your gestures."; textSize = 23f; typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(0xFFFFFFFF.toInt()); letterSpacing = 0.01f
             setShadowLayer(8f, 0f, 2f, 0xAA000000.toInt())
         })
         content.addView(TextView(this).apply {
-            text = "Pick up where you left off."; textSize = 12f
+            text = "One-hand control • Floating web apps • Live passthrough"; textSize = 12f
             setTextColor(0xFFE0ECF5.toInt()); setPadding(0, 2, 0, 10)
         })
         val cards = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -369,12 +369,23 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         airPointer.bringToFront()
     }
 
-    private fun glassDrawable(color: Int, radius: Float = 20f, stroke: Int = 0x66FFFFFF): android.graphics.drawable.GradientDrawable {
-        return android.graphics.drawable.GradientDrawable().apply {
+    private fun glassDrawable(color: Int, radius: Float = 20f, stroke: Int = 0x99FFFFFF): android.graphics.drawable.GradientDrawable {
+        // Liquid-glass look: translucent layered tint, diagonal sheen and a bright hairline rim.
+        val a = android.graphics.Color.alpha(color)
+        val r = android.graphics.Color.red(color)
+        val g = android.graphics.Color.green(color)
+        val b = android.graphics.Color.blue(color)
+        val sheen = android.graphics.Color.argb((a * 0.72f).toInt().coerceAtMost(255),
+            (r + 255) / 2, (g + 255) / 2, (b + 255) / 2)
+        val deep = android.graphics.Color.argb((a * 0.92f).toInt(),
+            (r * 0.72f).toInt(), (g * 0.78f).toInt(), (b * 0.88f).toInt())
+        return android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(sheen, color, deep, color)
+        ).apply {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-            setColor(color)
             cornerRadius = radius
-            setStroke(1, stroke)
+            setStroke(2, stroke)
         }
     }
 
