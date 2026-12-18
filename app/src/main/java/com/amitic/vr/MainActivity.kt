@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.ActivityOptions
 import android.app.AlertDialog
 import android.content.Context
+import android.media.AudioManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -138,7 +139,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
 
-        val header = makeLabel("AMITIC AR 4.8  •  YOUR PERSONAL SPACE", 15f)
+        val header = makeLabel("AMITIC AR 4.9  •  YOUR PERSONAL SPACE", 15f)
         root.addView(header, FrameLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.TOP or Gravity.START
             setMargins(14, 12, 0, 0)
@@ -1007,8 +1008,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private fun createSystemOverlays() {
         systemMenu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 16, 20, 16); background = glassDrawable(0xF00C1724.toInt(), 26f, 0xAAFFFFFF.toInt()); elevation = 70f; visibility = View.GONE }
         systemMenu.addView(makeLabel("AMITIC UNIVERSAL MENU", 18f))
-        val actions = listOf("HOME", "APPS", "GESTURE LAB", "CINEMA", "RECENTER", "CLOSE")
-        actions.forEach { action -> systemMenu.addView(Button(this).apply { text = action; isAllCaps = false; setOnClickListener { when (action) { "HOME" -> setMode("HAND"); "APPS" -> openAppLibrary(); "CINEMA" -> setMode("CINEMA"); "RECENTER" -> recenterWorkspace(); "GESTURE LAB" -> openGestureLab() }; closeSystemMenu() } }, LinearLayout.LayoutParams(-1, 48)) }
+        val actions = listOf("HOME", "APPS", "GESTURE LAB", "SAVE WORKSPACE", "LOAD WORKSPACE", "VOLUME +", "VOLUME -", "BRIGHTNESS +", "BRIGHTNESS -", "CINEMA", "RECENTER", "CLOSE")
+        actions.forEach { action -> systemMenu.addView(Button(this).apply { text = action; isAllCaps = false; setOnClickListener { when (action) { "HOME" -> setMode("HAND"); "APPS" -> openAppLibrary(); "CINEMA" -> setMode("CINEMA"); "RECENTER" -> recenterWorkspace(); "GESTURE LAB" -> openGestureLab(); "SAVE WORKSPACE" -> saveWorkspace(); "LOAD WORKSPACE" -> loadWorkspace(); "VOLUME +" -> changeVolume(true); "VOLUME -" -> changeVolume(false); "BRIGHTNESS +" -> changeBrightness(true); "BRIGHTNESS -" -> changeBrightness(false) }; closeSystemMenu() } }, LinearLayout.LayoutParams(-1, 48)) }
         root.addView(systemMenu, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.46f).toInt(), -2, Gravity.CENTER))
         palmHud = makeLabel("AMITIC STATUS", 14f).apply { visibility = View.GONE; elevation = 80f }
         root.addView(palmHud, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, 58, 18, 0) })
@@ -1052,6 +1053,51 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             .setPositiveButton("SAVE SETTINGS", null).setNeutralButton("RECENTER") { _, _ -> recenterWorkspace() }
             .setNegativeButton("CLOSE", null).show()
     }
+    private fun saveWorkspace() {
+        val prefs = getSharedPreferences("amitic_ar_workspace", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat("panel_x", panel.x)
+            .putFloat("panel_y", panel.y)
+            .putFloat("panel_scale_x", panel.scaleX)
+            .putFloat("panel_scale_y", panel.scaleY)
+            .putFloat("panel_rotation", panel.rotation)
+            .putFloat("pinch_threshold", pinchDistanceThreshold)
+            .putFloat("swipe_threshold", swipeDistanceThreshold)
+            .apply()
+        feedback("WORKSPACE SAVED")
+    }
+
+    private fun loadWorkspace() {
+        val prefs = getSharedPreferences("amitic_ar_workspace", Context.MODE_PRIVATE)
+        if (!prefs.contains("panel_x")) { feedback("NO SAVED WORKSPACE"); return }
+        root.post {
+            panel.x = prefs.getFloat("panel_x", (root.width - panel.width) / 2f)
+            panel.y = prefs.getFloat("panel_y", (root.height - panel.height) / 2f)
+            panel.scaleX = prefs.getFloat("panel_scale_x", 1f)
+            panel.scaleY = prefs.getFloat("panel_scale_y", 1f)
+            panel.rotation = prefs.getFloat("panel_rotation", 0f)
+            pinchDistanceThreshold = prefs.getFloat("pinch_threshold", 0.055f)
+            swipeDistanceThreshold = prefs.getFloat("swipe_threshold", 0.22f)
+            feedback("WORKSPACE RESTORED")
+        }
+    }
+
+    private fun changeVolume(up: Boolean) {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+            if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+            AudioManager.FLAG_SHOW_UI)
+        feedback(if (up) "VOLUME UP" else "VOLUME DOWN")
+    }
+
+    private fun changeBrightness(up: Boolean) {
+        val attrs = window.attributes
+        val current = if (attrs.screenBrightness < 0f) 0.65f else attrs.screenBrightness
+        attrs.screenBrightness = (current + if (up) 0.12f else -0.12f).coerceIn(0.08f, 1f)
+        window.attributes = attrs
+        feedback(if (up) "DISPLAY BRIGHTNESS UP" else "DISPLAY BRIGHTNESS DOWN")
+    }
+
     private fun togglePalmHud() {
         val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = battery?.getIntExtra("level", -1) ?: -1; val scale = battery?.getIntExtra("scale", -1) ?: -1
@@ -1105,6 +1151,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     override fun onPause() {
+        saveWorkspace()
         sensorManager.unregisterListener(this)
         super.onPause()
     }
