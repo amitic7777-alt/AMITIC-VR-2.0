@@ -34,12 +34,12 @@ jobs:
       - name: Sign APK with stable project debug key
         run: |
           $ANDROID_HOME/build-tools/35.0.0/zipalign -f 4 app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/app-aligned.apk
-          $ANDROID_HOME/build-tools/35.0.0/apksigner sign --ks signing/amitic-debug.keystore --ks-pass pass:amiticvrdebug --key-pass pass:amiticvrdebug --ks-key-alias amiticvr --out app/build/outputs/apk/debug/AMITIC-VR-4.7.apk app/build/outputs/apk/debug/app-aligned.apk
+          $ANDROID_HOME/build-tools/35.0.0/apksigner sign --ks signing/amitic-debug.keystore --ks-pass pass:amiticvrdebug --key-pass pass:amiticvrdebug --ks-key-alias amiticvr --out app/build/outputs/apk/debug/AMITIC-AR-4.8.apk app/build/outputs/apk/debug/app-aligned.apk
           $ANDROID_HOME/build-tools/35.0.0/apksigner verify app/build/outputs/apk/debug/AMITIC-VR-4.7.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AMITIC-VR-4.7-APK
+          name: AMITIC-AR-4.8-APK
           path: app/build/outputs/apk/debug/AMITIC-VR-4.7.apk
           if-no-files-found: error
           retention-days: 90
