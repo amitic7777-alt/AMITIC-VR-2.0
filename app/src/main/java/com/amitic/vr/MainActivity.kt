@@ -87,7 +87,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var libraryPanel: LinearLayout
     private lateinit var appGrid: GridLayout
     private lateinit var appSearch: EditText
-    private lateinit var inVrBrowser: FrameLayout
+    private lateinit var workspaceBrowser: FrameLayout
     private lateinit var browserView: WebView
     private lateinit var browserAddress: EditText
     private var launchableApps: List<ApplicationInfo> = emptyList()
@@ -173,7 +173,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         root.addView(airPointer, FrameLayout.LayoutParams(52, 52))
         createSystemOverlays()
         createAppLibrary()
-        createInVrBrowserWindow()
+        createWorkspaceBrowserWindow()
 
         motionReadout = makeLabel("MOTION  PITCH 0°  •  ROLL 0°", 12f)
         root.addView(motionReadout, FrameLayout.LayoutParams(-2, -2).apply {
@@ -193,7 +193,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             setPadding(5, 5, 5, 5)
             background = glassDrawable(0xB5081522.toInt(), 24f, 0x77FFFFFF)
         }
-        listOf("AR", "VR", "CINEMA", "MOTION", "HAND", "APPS").forEach { mode ->
+        listOf("WORKSPACE", "HAND", "APPS", "BROWSER", "RECENTER").forEach { mode ->
             val b = Button(this).apply {
                 text = mode
                 textSize = 10f
@@ -201,7 +201,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 setTextColor(0xFFF1F7FC.toInt())
                 backgroundTintList = android.content.res.ColorStateList.valueOf(0x664B6C86)
                 setPadding(4, 0, 4, 0)
-                setOnClickListener { if (mode == "APPS") openAppLibrary() else setMode(mode) }
+                setOnClickListener { when (mode) { "APPS" -> openAppLibrary(); "BROWSER" -> openInWorkspaceBrowser("https://www.google.com"); "RECENTER" -> recenterWorkspace(); "WORKSPACE" -> setMode("AR"); else -> setMode(mode) } }
             }
             controlsBar.addView(b, LinearLayout.LayoutParams(0, 54, 1f))
         }
@@ -211,7 +211,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         })
 
         setContentView(root)
-        createVrStereoView()
+        // AR workspace uses one continuous camera passthrough surface.
         tutorialStep = 0
         createTutorialOverlay()
         createHomeExperience()
@@ -280,12 +280,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         content.addView(TextView(this).apply {
-            text = "Your space. Your apps. Your gestures."; textSize = 23f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            text = "Your world. Your floating workspace."; textSize = 23f; typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(0xFFFFFFFF.toInt()); letterSpacing = 0.01f
             setShadowLayer(8f, 0f, 2f, 0xAA000000.toInt())
         })
         content.addView(TextView(this).apply {
-            text = "One-hand control • Floating web apps • Live passthrough"; textSize = 12f
+            text = "Rear camera passthrough • One-hand gestures • Floating web windows"; textSize = 12f
             setTextColor(0xFFE0ECF5.toInt()); setPadding(0, 2, 0, 10)
         })
         val cards = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -324,9 +324,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 background = glassDrawable(0x77202F40.toInt(), 18f, 0x55FFFFFF)
                 isClickable = true; isFocusable = true
                 setOnClickListener {
-                    packageManager.getLaunchIntentForPackage(info.packageName)?.let { intent ->
-                        try { startActivity(intent) } catch (_: Exception) { feedback("Could not open app") }
-                    }
+                    val appName = packageManager.getApplicationLabel(info).toString()
+                    val webUrl = supportedWebAppUrl(appName)
+                    if (webUrl != null) openInWorkspaceBrowser(webUrl)
+                    else openInWorkspaceBrowser("https://www.google.com/search?q=" + android.net.Uri.encode("$appName official web app"))
                 }
             }
             app.addView(ImageView(this).apply {
@@ -389,7 +390,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
-    private fun createVrStereoView() {
+    private fun // AR workspace uses one continuous camera passthrough surface. {
         // One continuous full-screen VR scene. No left/right split panels.
         vrContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -479,11 +480,11 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private fun setMode(mode: String) {
         currentMode = mode
-        if (::homeOverlay.isInitialized) homeOverlay.visibility = if (mode == "HAND") View.VISIBLE else View.GONE
+        if (::homeOverlay.isInitialized) homeOverlay.visibility = if (mode == "HAND" || mode == "AR") View.VISIBLE else View.GONE
         lastGesture = ""
-        controlsBar.visibility = if (mode == "HAND" || mode == "VR") View.GONE else View.VISIBLE
-        vrContainer.visibility = if (mode == "VR") View.VISIBLE else View.GONE
-        panel.visibility = if (mode == "VR" || mode == "HAND") View.GONE else View.VISIBLE
+        controlsBar.visibility = if (mode == "HAND" || mode == "AR") View.GONE else View.VISIBLE
+        // No VR stereo mode in AMITIC AR.
+        panel.visibility = if (mode == "HAND" || mode == "AR") View.GONE else View.VISIBLE
         if (::motionReadout.isInitialized) motionReadout.visibility = if (mode == "HAND") View.GONE else View.VISIBLE
         if (::gestureReadout.isInitialized) gestureReadout.visibility = if (mode == "HAND") View.GONE else View.VISIBLE
         if (::status.isInitialized) status.visibility = if (mode == "HAND") View.GONE else View.VISIBLE
@@ -497,7 +498,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 panel.text = "AMITIC AR PANEL\nCamera passthrough + floating overlay\nTilt • Drag • Pinch"
                 status.text = "MODE: AR OVERLAY"
             }
-            "VR" -> {
+            "LEGACY_VR_DISABLED" -> {
                 panelVisible = true
                 previewView.visibility = View.VISIBLE
                 panel.text = "AMITIC VR VIEWER"
@@ -525,7 +526,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 previewView.visibility = View.VISIBLE
                 panel.visibility = View.VISIBLE
                 panel.text = "HAND CONTROL\n✋ Open palm = show panel  •  👌 Pinch = select\n👌 Hold pinch + move = drag  •  ✊ Fist = hide"
-                status.text = "MODE: FRONT CAMERA HAND TRACKING"
+                status.text = "MODE: REAR CAMERA • ONE-HAND TRACKING"
             }
         }
         if (cameraRunning) {
@@ -543,7 +544,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             visibility = View.GONE
         }
         val titleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        titleRow.addView(makeLabel("AMITIC VR APP SPACE", 18f), LinearLayout.LayoutParams(0, -2, 1f))
+        titleRow.addView(makeLabel("AMITIC AR APP SPACE", 18f), LinearLayout.LayoutParams(0, -2, 1f))
         titleRow.addView(Button(this).apply {
             text = "CLOSE  ✕"; isAllCaps = false
             setOnClickListener { closeAppLibrary() }
@@ -562,7 +563,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         listOf("YouTube" to "https://m.youtube.com", "Google" to "https://www.google.com", "WhatsApp" to "https://web.whatsapp.com").forEach { (name, url) ->
             webShortcuts.addView(Button(this).apply {
                 text = name; isAllCaps = false; textSize = 11f
-                setOnClickListener { openInVrBrowser(url) }
+                setOnClickListener { openInWorkspaceBrowser(url) }
             }, LinearLayout.LayoutParams(0, 44, 1f).apply { setMargins(3, 2, 3, 8) })
         }
         libraryPanel.addView(webShortcuts)
@@ -585,8 +586,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     // A genuine in-app web window: web content stays inside the live AMITIC camera scene.
     // Android does not allow arbitrary installed native apps to be embedded as child views.
-    private fun createInVrBrowserWindow() {
-        inVrBrowser = FrameLayout(this).apply {
+    private fun createWorkspaceBrowserWindow() {
+        workspaceBrowser = FrameLayout(this).apply {
             visibility = View.GONE
             elevation = 80f
             background = glassDrawable(0xF20A1422.toInt(), 22f, 0xAA75DFFF.toInt())
@@ -602,7 +603,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             setPadding(6, 4, 6, 4)
         }
         val dragTitle = TextView(this).apply {
-            text = "  AMITIC VR • MINI APP"
+            text = "  AMITIC AR • FLOATING WINDOW"
             textSize = 13f
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(4, 8, 4, 8)
@@ -610,7 +611,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         toolbar.addView(dragTitle, LinearLayout.LayoutParams(0, -2, 1f))
         val close = Button(this).apply {
             text = "✕"; isAllCaps = false
-            setOnClickListener { inVrBrowser.visibility = View.GONE }
+            setOnClickListener { workspaceBrowser.visibility = View.GONE }
         }
         toolbar.addView(close, LinearLayout.LayoutParams(48, 42))
         shell.addView(toolbar, LinearLayout.LayoutParams(-1, -2))
@@ -622,12 +623,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     dragRawX = event.rawX; dragRawY = event.rawY
-                    dragStartX = inVrBrowser.translationX; dragStartY = inVrBrowser.translationY
+                    dragStartX = workspaceBrowser.translationX; dragStartY = workspaceBrowser.translationY
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    inVrBrowser.translationX = dragStartX + event.rawX - dragRawX
-                    inVrBrowser.translationY = dragStartY + event.rawY - dragRawY
+                    workspaceBrowser.translationX = dragStartX + event.rawX - dragRawX
+                    workspaceBrowser.translationY = dragStartY + event.rawY - dragRawY
                     true
                 }
                 else -> true
@@ -689,7 +690,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 isAllCaps = false
                 minWidth = 0
                 setPadding(8, 0, 8, 0)
-                setOnClickListener { openInVrBrowser(url) }
+                setOnClickListener { openInWorkspaceBrowser(url) }
             }, LinearLayout.LayoutParams(-2, 38).apply { rightMargin = 4 })
         }
         val shortcutScroll = android.widget.HorizontalScrollView(this).apply {
@@ -707,8 +708,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             webChromeClient = WebChromeClient()
         }
         shell.addView(browserView, LinearLayout.LayoutParams(-1, 0, 1f))
-        inVrBrowser.addView(shell, FrameLayout.LayoutParams(-1, -1))
-        root.addView(inVrBrowser, FrameLayout.LayoutParams(
+        workspaceBrowser.addView(shell, FrameLayout.LayoutParams(-1, -1))
+        root.addView(workspaceBrowser, FrameLayout.LayoutParams(
             (resources.displayMetrics.widthPixels * 0.78f).toInt(),
             (resources.displayMetrics.heightPixels * 0.72f).toInt(),
             Gravity.CENTER
@@ -726,13 +727,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         browserView.loadUrl(address)
     }
 
-    private fun openInVrBrowser(url: String) {
+    private fun openInWorkspaceBrowser(url: String) {
         closeAppLibrary()
-        inVrBrowser.visibility = View.VISIBLE
-        inVrBrowser.bringToFront()
+        workspaceBrowser.visibility = View.VISIBLE
+        workspaceBrowser.bringToFront()
         browserAddress.setText(url)
         browserView.loadUrl(url)
-        status.text = "IN-VR MINI WINDOW • " + url
+        status.text = "IN-APP FLOATING WINDOW • " + url
     }
 
     private fun loadPhoneApps() {
@@ -755,14 +756,14 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     val appName = packageManager.getApplicationLabel(info).toString()
                     val supportedUrl = supportedWebAppUrl(appName)
                     if (supportedUrl != null) {
-                        openInVrBrowser(supportedUrl)
+                        openInWorkspaceBrowser(supportedUrl)
                     } else {
                         AlertDialog.Builder(this@MainActivity)
                             .setTitle(appName)
                             .setMessage("This app does not expose a supported in-VR web version yet. Native Android app screens cannot be embedded by a regular Android app. You can search for its official web version.")
                             .setNegativeButton("CANCEL", null)
                             .setPositiveButton("SEARCH WEB VERSION") { _, _ ->
-                                openInVrBrowser("https://www.google.com/search?q=" + android.net.Uri.encode("$appName official web app"))
+                                openInWorkspaceBrowser("https://www.google.com/search?q=" + android.net.Uri.encode("$appName official web app"))
                             }.show()
                     }
                 }
@@ -932,10 +933,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 analyzer.setAnalyzer(cameraExecutor) { imageProxy -> analyzeFrame(imageProxy) }
                 analysis = analyzer
                 cameraProvider?.unbindAll()
-                val selector = if (currentMode == "HAND" || currentMode == "VR" || tutorialStep < tutorialSteps.size) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                val selector = CameraSelector.DEFAULT_BACK_CAMERA
                 cameraProvider?.bindToLifecycle(this, selector, preview, analyzer)
                 cameraRunning = true
-                status.text = "CAMERA LIVE • HAND MODEL ${if (gestureRecognizer != null) "READY" else "OFF"}"
+                status.text = "REAR CAMERA LIVE • HAND MODEL ${if (gestureRecognizer != null) "READY" else "OFF"}"
             } catch (error: Exception) {
                 status.text = "Camera error: ${error.localizedMessage ?: "unknown"}"
             }
@@ -1006,10 +1007,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             }
         }
         if (!pinchActive) when (label) {
-            "Open_Palm" -> { panelVisible = true; panel.visibility = View.VISIBLE; if (currentMode == "VR") vrLeftEye.visibility = View.VISIBLE; togglePalmHud(); feedback("OPEN PALM • STATUS HUD") }
-            "Closed_Fist" -> { panelVisible = false; panel.visibility = View.INVISIBLE; if (currentMode == "VR") vrLeftEye.visibility = View.INVISIBLE; closeAppLibrary(); feedback("FIST • HIDE PANEL") }
+            "Open_Palm" -> { panelVisible = true; panel.visibility = View.VISIBLE; togglePalmHud(); feedback("OPEN PALM • STATUS HUD") }
+            "Closed_Fist" -> { panelVisible = false; panel.visibility = View.INVISIBLE; closeAppLibrary(); feedback("FIST • HIDE PANEL") }
             "Pointing_Up" -> { openAppLibrary(); feedback("POINT • APP LIBRARY") }
-            "Victory" -> { setMode("VR"); feedback("IMMERSIVE WORKSPACE") }
+            "Victory" -> { setMode("AR"); feedback("AR WORKSPACE") }
             "Thumb_Up" -> { feedback("THUMBS UP • CONFIRMED"); if (currentMode != "CINEMA") setMode("CINEMA") }
             "Thumb_Down" -> { closeSystemMenu(); closeAppLibrary(); setMode("HAND"); feedback("CANCEL / PAUSE") }
             "ILoveYou" -> { setMode("HAND"); feedback("WAKE UP") }
@@ -1142,7 +1143,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val a = hands[0][8]; val b = hands[1][8]; val dx = a.x() - b.x(); val dy = a.y() - b.y()
         val distance = sqrt(dx * dx + dy * dy); val angle = kotlin.math.atan2(dy, dx)
         if (previousTwoHandDistance > 0f) {
-            val ratio = (distance / previousTwoHandDistance).coerceIn(0.92f, 1.08f); val v: View = if (::inVrBrowser.isInitialized && inVrBrowser.visibility == View.VISIBLE) inVrBrowser else if (currentMode == "VR") vrLeftEye else panel
+            val ratio = (distance / previousTwoHandDistance).coerceIn(0.92f, 1.08f); val v: View = if (::workspaceBrowser.isInitialized && workspaceBrowser.visibility == View.VISIBLE) workspaceBrowser else if (currentMode == "VR") vrLeftEye else panel
             v.scaleX = (v.scaleX * ratio).coerceIn(0.55f, 2f); v.scaleY = (v.scaleY * ratio).coerceIn(0.55f, 2f)
             var da = angle - previousTwoHandAngle; while (da > Math.PI.toFloat()) da -= 2 * Math.PI.toFloat(); while (da < -Math.PI.toFloat()) da += 2 * Math.PI.toFloat()
             v.rotation = (v.rotation + Math.toDegrees(da.toDouble()).toFloat()).coerceIn(-180f, 180f)
