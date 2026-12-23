@@ -139,7 +139,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         root.addView(previewView, FrameLayout.LayoutParams(-1, -1))
 
-        val header = makeLabel("AMITIC AR 4.9  •  YOUR PERSONAL SPACE", 15f)
+        val header = makeLabel("AMITIC AR 5.0  •  SPATIAL WORKSPACE", 15f)
         root.addView(header, FrameLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.TOP or Gravity.START
             setMargins(14, 12, 0, 0)
@@ -390,7 +390,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
-    private fun // AR workspace uses one continuous camera passthrough surface. {
+    private fun createLegacyImmersiveView() {
         // One continuous full-screen VR scene. No left/right split panels.
         vrContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
