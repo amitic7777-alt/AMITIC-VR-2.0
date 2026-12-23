@@ -233,7 +233,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val brand = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         brand.addView(ImageView(this).apply {
             setImageResource(R.drawable.amitic_vr_logo_real); scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "AMITIC VR logo"
+            contentDescription = "AMITIC AR logo"
         }, LinearLayout.LayoutParams(56, 48))
         val titleStack = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         titleStack.addView(TextView(this).apply {
