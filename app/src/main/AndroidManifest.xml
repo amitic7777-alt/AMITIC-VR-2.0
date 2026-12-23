@@ -14,7 +14,7 @@
         android:resizeableActivity="true"
         android:icon="@drawable/amitic_vr_logo_real"
         android:allowBackup="false"
-        android:label="AMITIC AR 4.9 • Liquid Glass"
+        android:label="AMITIC AR 5.0 • Spatial Workspace"
         android:theme="@style/AppTheme"
         android:supportsRtl="true">
         <activity
